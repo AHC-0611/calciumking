@@ -850,9 +850,9 @@ function submitCode(){
   const c=CODE.txt.trim().toLowerCase(),prev=CODE.prev;CODE=null;state=prev;
   if(c==='chapter2'){codeMsg('CODE ACCEPTED: CHAPTER 2','#6aff8a');SFX.levelup();startGame(2);}
   else if(c==='redskull'){REDSKULL=!REDSKULL;try{localStorage.setItem('ck_redskull',REDSKULL?'1':'0');}catch(e){}codeMsg(REDSKULL?'RED SKULL ON':'RED SKULL OFF','#ff5a5a');SFX.levelup();}
-  else if(c==='goldskull'){GOLDSKULL=!GOLDSKULL;if(GOLDSKULL&&REDSKULL){REDSKULL=false;try{localStorage.setItem('ck_redskull','0');}catch(e){}}try{localStorage.setItem('ck_goldskull',GOLDSKULL?'1':'0');}catch(e){}codeMsg(GOLDSKULL?'GOLDEN SKULL ON':'GOLDEN SKULL OFF','#ffd23b');SFX.levelup();}
-  else if(c==='pantryfeast'){if(P&&(prev==='play'||prev==='pause')){P.bones+=15;P.hp=maxHP();addText(P.x,P.y-20,'+15 BONES','#6aff8a');codeMsg('PANTRY FEAST: +15 BONES','#6aff8a');SFX.levelup();}else codeMsg('USE PANTRYFEAST WHILE PLAYING','#ffd23b');}
-  else if(c==='bonevault'){if(!P||!(prev==='play'||prev==='pause')){codeMsg('USE BONEVAULT WHILE PLAYING','#ffd23b');}else if(!VAULT){codeMsg('THE VAULT IS SEALED','#ff6a6a');}else if(VSTATE.in){codeMsg('YOU ARE ALREADY IN THE VAULT','#ffd23b');}else enterVault();}
+  else if(c==='u7a83ubd'){GOLDSKULL=!GOLDSKULL;if(GOLDSKULL&&REDSKULL){REDSKULL=false;try{localStorage.setItem('ck_redskull','0');}catch(e){}}try{localStorage.setItem('ck_goldskull',GOLDSKULL?'1':'0');}catch(e){}codeMsg(GOLDSKULL?'GOLDEN SKULL ON':'GOLDEN SKULL OFF','#ffd23b');SFX.levelup();}
+  else if(c==='w2p5y2bu'){if(P&&(prev==='play'||prev==='pause')){P.bones+=15;P.hp=maxHP();addText(P.x,P.y-20,'+15 BONES','#6aff8a');codeMsg('PANTRY FEAST: +15 BONES','#6aff8a');SFX.levelup();}else codeMsg('USE THIS CODE WHILE PLAYING','#ffd23b');}
+  else if(c==='q42t48av'){if(!P||!(prev==='play'||prev==='pause')){codeMsg('USE THIS CODE WHILE PLAYING','#ffd23b');}else if(!VAULT){codeMsg('THE VAULT IS SEALED','#ff6a6a');}else if(VSTATE.in){codeMsg('YOU ARE ALREADY IN THE VAULT','#ffd23b');}else enterVault();}
   else if(c==='diamondskull'){if(!DIAOWN){codeMsg('FIND THE BONE VAULT FIRST','#7ad8ff');SFX.hurt();}else{DIAMOND=!DIAMOND;try{localStorage.setItem('ck_diamond',DIAMOND?'1':'0');}catch(e){}codeMsg(DIAMOND?'DIAMOND SKULL ON':'DIAMOND SKULL OFF','#bff6ff');SFX.levelup();}}
   else if(c==='devmode'){DEV=!DEV;if(!DEV)DEVDI=2;if(DEV&&P)P.hp=maxHP();codeMsg(DEV?'DEV MODE ON: INFINITE HEALTH':'DEV MODE OFF','#7ad8ff');SFX.levelup();}
   else{codeMsg('INVALID CODE','#ff6a6a');SFX.hurt();}
