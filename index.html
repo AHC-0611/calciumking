@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="https://pixelpantry.vercel.app/pp-sync.js" data-game="calciumking"></script>
 <meta charset="utf-8">
 <title>Calcium King</title>
 <meta name="claude:search" content="Calcium King: a 16-bit side-view retro action game inspired by reverse-horror games like Carrion. You are a skull escaping through a dark facility of caves, labs, vents and shafts, eating the bones of humans to grow into a spider skull, a skeleton, a bone gorilla and finally a giant made of bones. Each form moves and attacks differently: rams, pounces, punches, leap smashes and giant stomps. Pixel art, chiptune sounds, breakable barricades and armed guards.">
@@ -166,6 +167,13 @@ for(let y=GROUND-5;y<GROUND;y++){grid[idx(OX0+44,y)]=0;grid[idx(OX0+45,y)]=0;}
 for(let x=OX0+11;x<=OX0+35;x+=12)for(let y=GROUND-14;y<GROUND-11;y++){grid[idx(x,y)]=2;bgr[idx(x,y)]=1;}
 const OUTPOST_VAT_X=(OX0+21)*TS+4;
 const HOLES=[[SX(20),SY(50)],[SX(100),SY(44)],[SX(214),SY(20)],[SX(232),SY(14)],[SX(330),SY(22)],[SX(396),SY(14)]].map(([x,bot])=>({x,bot,r:GROUND,active:false,done:false}));
+// secret bone vault: carved into the first big block of solid rock deep under the facility
+const VAULT=(()=>{const vw=34,vh=13,pad=3,W2=vw+pad*2,H2=vh+pad*2,S=new Int32Array((MW+1)*(MH+1));
+  for(let y=0;y<MH;y++){let row=0;for(let x=0;x<MW;x++){row+=grid[idx(x,y)]===1&&!bgr[idx(x,y)]?1:0;S[(y+1)*(MW+1)+x+1]=S[y*(MW+1)+x+1]+row;}}
+  const sum=(x,y)=>S[(y+H2)*(MW+1)+x+W2]-S[y*(MW+1)+x+W2]-S[(y+H2)*(MW+1)+x]+S[y*(MW+1)+x];
+  for(let y=MH-H2-1;y>TOP+4;y--)for(let x=MW-W2-40;x>40;x--){if(sum(x,y)===W2*H2){const vx=x+pad,vy=y+pad;carve(vx,vy,vw,vh,2);
+    plat(vx+5,vy+vh-5,7);plat(vx+vw-12,vy+vh-5,7);plat(vx+13,vy+vh-9,8);
+    return{x:vx,y:vy,w:vw,h:vh};}}return null;})();
 // metal walls around labs
 {const add=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(grid[idx(x,y)]!==1)continue;let lab=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=MW||yy>=MH)continue;const c=grid[idx(xx,yy)];if((c===0||c===5)&&bgr[idx(xx,yy)]&&bgr[idx(xx,yy)]<5)lab=Math.max(lab,bgr[idx(xx,yy)]);}if(lab)add.push([idx(x,y),lab]);}for(const [i,l] of add){grid[i]=2;bgr[i]=l;}}
 const LAMPS0=[[316,22],[330,22],[344,22],[360,12],[376,12],[394,14],[402,14],[10,50],[20,50],[30,50],[112,66],[124,66],[136,66],[190,52],[216,52],[88,44],[104,44],[116,44],[138,38],[152,38],[162,38],[186,20],[200,20],[214,20],[274,56],[282,56],[282,26],[298,26],[172,34],[124,52]];
@@ -189,6 +197,7 @@ const SPAWNS2=[['sci',OX0+9,GROUND],['sci',OX0+17,GROUND],['guard',OX0+31,GROUND
   ['soldier',SX(22),SY(62)],['soldier',SX(102),SY(62)],['soldier',SX(204),SY(46)],['soldier',SX(244),SY(80)],['soldier',SX(334),SY(46)],['soldier',SX(398),SY(40)],['soldier',SX(330),SY(46)]];
 for(const [c,n] of INS){const x0=SX(c)-n;for(let x=x0+3;x<x0+n-2;x+=7){for(let y=TOP;y<MH-1;y++){const i=y*MW+x;if(grid[i]===0&&grid[i-MW]!==0&&grid[i-MW]!==5&&bgr[i]){LAMPS.push([x,y]);break;}}}}
 const START=[SX(12),SY(62)];
+if(VAULT)for(let k=4;k<VAULT.w;k+=8)LAMPS.push([VAULT.x+k,VAULT.y]);
 
 const isSolid=c=>(c>=1&&c<=4)||c===6;
 const tile=(tx,ty)=>(tx<0||ty<0||tx>=MW||ty>=MH)?1:grid[idx(tx,ty)];
@@ -291,7 +300,7 @@ let showHelp=false,hitstop=0,shakeA=0,flashT=0,flashC='#fff',showMap=false,msgT=
 const cam={x:0,y:0};
 function newPlayer(){return{x:START[0]*TS,y:START[1]*TS,vx:0,vy:0,w:8,h:8,form:0,bones:0,hp:3,inv:1,face:1,charge:0,charging:false,full:false,cd:.3,onGround:false,attached:false,n:{x:0,y:-1},detachT:0,pounceT:0,rot:0,phase:0,leaping:false,leapAir:0,leapC:0,dive:false,smashT:0,punch:null,punchArm:0,arm:null,armSide:0,stomp:null,stompCd:0,drop:false,kills:0,aimx:1,aimy:0,aimd:50,growTry:0,lv:1,xp:0,pend:0,climb:0,climbCd:0,rig:null,sqT:0,bb:null};}
 function setForm(f){const F=FORMS[f];P.form=f;if(canFit(P.x,P.y,F.w,F.h)){P.w=F.w;P.h=F.h;}else{P.w=Math.min(F.w,Math.max(8,P.w));P.h=Math.min(F.h,Math.max(8,P.h));}P.sqT=.3;P.bb=null;P.punch=null;P.arm=null;P.stomp=null;P.leaping=false;P.attached=false;P.charging=false;P.charge=0;P.climb=0;P.ceil=false;P.rig=null;P.trail=null;P.mawL=null;formT=0;}
-function startGame(ch=1){
+function startGame(ch=1){VSTATE.in=false;VSTATE.fed=false;VSTATE.back=null;
   CH=ch;CH2T=0;rebuildWorld(ch);if(ch===1){VAT.x=START[0]*TS+4;VAT.y=START[1]*TS;}else{VAT.x=OUTPOST_VAT_X;VAT.y=GROUND*TS;}
   U={hp:1,dmg:1,range:1,speed:1,regen:0,armor:0};LVN={};LVC=[];
   P=newPlayer();P.hp=maxHP();HU=[];BN=[];BL=[];PT=[];TX=[];RG=[];
@@ -736,17 +745,33 @@ function drawShells(){for(const s of SHL){rect(s.x-3,s.y-3,6,6,OUT);rect(s.x-2,s
 // ================= codes, red skull, dev mode, chapter 2 rules =================
 let CODE=null,CODEMSG=null,REDSKULL=false,DEV=false,DEVDI=2,SKME=false;
 const DEVDM=[.25,.5,1,2,4,8,16];
-try{REDSKULL=localStorage.getItem('ck_redskull')==='1';}catch(e){}
+let GOLDSKULL=false;try{REDSKULL=localStorage.getItem('ck_redskull')==='1';GOLDSKULL=localStorage.getItem('ck_goldskull')==='1';}catch(e){}
+const SKULL_DI=sprite(SK.map(r=>r.replace(/w/g,'u').replace(/g/g,'v').replace(/R/g,'C')),{...PAL,u:'#bff6ff',v:'#5ac8e8',C:'#ff4ad8'});let DIAMOND=false,DIAOWN=false;try{DIAOWN=localStorage.getItem('ck_diamond_own')==='1';DIAMOND=DIAOWN&&localStorage.getItem('ck_diamond')==='1';}catch(e){}
+const SKULL_AU=sprite(SK.map(r=>r.replace(/w/g,'u').replace(/g/g,'v').replace(/R/g,'C')),{...PAL,u:'#ffd23b',v:'#c8901a',C:'#7ad8ff'});
 const SKULL_R=sprite(SK.map(r=>r.replace(/w/g,'r').replace(/g/g,'q').replace(/R/g,'Y')),{...PAL,r:'#d83a3a',q:'#9a1a2a'});
 const CH2HP=1.5,CH2NEED=1.6;
 const NEED=i=>Math.round(FORMS[i].need*(CH===2?CH2NEED:1));
 const DEVDMG=()=>DEV?DEVDM[DEVDI]:1;
 function codeMsg(t,col){CODEMSG={t,col,life:2.6};}
+const VSTATE={in:false,back:null,fed:false};
+function vaultPortal(){return{x:(VAULT.x+2)*TS+4,y:(VAULT.y+VAULT.h)*TS};}
+function enterVault(){VSTATE.in=true;VSTATE.back={x:P.x,y:P.y};P.x=(VAULT.x+VAULT.w/2)*TS;P.y=(VAULT.y+VAULT.h)*TS-1;P.vx=0;P.vy=0;P.climb=0;P.ceil=false;P.inv=1.5;
+  if(!VSTATE.fed){VSTATE.fed=true;for(let k=0;k<9;k++){const t=k%4===3?'guard':'sci';const s={type:t,x:(VAULT.x+6+k*3)*TS+4,y:(VAULT.y+VAULT.h)*TS,h:null,timer:0};SP.push(s);s.h=spawnHuman(s);}
+    for(let k=0;k<22;k++)spawnBone((VAULT.x+3+Math.random()*(VAULT.w-6))*TS,(VAULT.y+VAULT.h)*TS-4,{pile:true});}
+  flashT=.6;flashC='#ffd23b';shake(4);SFX.levelup();codeMsg('THE BONE VAULT','#ffd23b');
+  if(!DIAOWN){DIAOWN=true;DIAMOND=true;GOLDSKULL=false;REDSKULL=false;try{localStorage.setItem('ck_diamond_own','1');localStorage.setItem('ck_diamond','1');}catch(e){}setTimeout(()=>codeMsg('DIAMOND SKULL UNLOCKED!','#bff6ff'),2700);}}
+function updVault(){if(!VSTATE.in||!P)return;const q=vaultPortal();if(Math.abs(P.x-q.x)<10&&Math.abs(P.y-q.y)<14){VSTATE.in=false;const b=VSTATE.back;P.x=b.x;P.y=b.y;P.vx=0;P.vy=0;P.inv=1.5;flashT=.5;flashC='#ffd23b';SFX.ready();codeMsg('BACK TO THE FACILITY','#ffd23b');}}
+function drawVaultPortal(){if(!VAULT||!VSTATE.in)return;const q=vaultPortal(),t=time;for(let k=0;k<5;k++){const r=10-k*2+Math.sin(t*6+k)*1;ctx.fillStyle=['#7a4a10','#c8901a','#ffd23b','#fff6a0','#ffffff'][k];ctx.fillRect(Math.round(q.x-r/2+OX),Math.round(q.y-14-r/2+OY+k),Math.round(r),Math.round(18-k*3));}
+  txt('EXIT',q.x+OX,q.y-26+OY,'#ffd23b',1,'center');}
 function openCode(){CODE={txt:'',prev:state};state='code';SFX.ready();}
 function submitCode(){
   const c=CODE.txt.trim().toLowerCase(),prev=CODE.prev;CODE=null;state=prev;
   if(c==='chapter2'){codeMsg('CODE ACCEPTED: CHAPTER 2','#6aff8a');SFX.levelup();startGame(2);}
   else if(c==='redskull'){REDSKULL=!REDSKULL;try{localStorage.setItem('ck_redskull',REDSKULL?'1':'0');}catch(e){}codeMsg(REDSKULL?'RED SKULL ON':'RED SKULL OFF','#ff5a5a');SFX.levelup();}
+  else if(c==='goldskull'){GOLDSKULL=!GOLDSKULL;if(GOLDSKULL&&REDSKULL){REDSKULL=false;try{localStorage.setItem('ck_redskull','0');}catch(e){}}try{localStorage.setItem('ck_goldskull',GOLDSKULL?'1':'0');}catch(e){}codeMsg(GOLDSKULL?'GOLDEN SKULL ON':'GOLDEN SKULL OFF','#ffd23b');SFX.levelup();}
+  else if(c==='pantryfeast'){if(P&&(prev==='play'||prev==='pause')){P.bones+=15;P.hp=maxHP();addText(P.x,P.y-20,'+15 BONES','#6aff8a');codeMsg('PANTRY FEAST: +15 BONES','#6aff8a');SFX.levelup();}else codeMsg('USE PANTRYFEAST WHILE PLAYING','#ffd23b');}
+  else if(c==='bonevault'){if(!P||!(prev==='play'||prev==='pause')){codeMsg('USE BONEVAULT WHILE PLAYING','#ffd23b');}else if(!VAULT){codeMsg('THE VAULT IS SEALED','#ff6a6a');}else if(VSTATE.in){codeMsg('YOU ARE ALREADY IN THE VAULT','#ffd23b');}else enterVault();}
+  else if(c==='diamondskull'){if(!DIAOWN){codeMsg('FIND THE BONE VAULT FIRST','#7ad8ff');SFX.hurt();}else{DIAMOND=!DIAMOND;try{localStorage.setItem('ck_diamond',DIAMOND?'1':'0');}catch(e){}codeMsg(DIAMOND?'DIAMOND SKULL ON':'DIAMOND SKULL OFF','#bff6ff');SFX.levelup();}}
   else if(c==='devmode'){DEV=!DEV;if(!DEV)DEVDI=2;if(DEV&&P)P.hp=maxHP();codeMsg(DEV?'DEV MODE ON: INFINITE HEALTH':'DEV MODE OFF','#7ad8ff');SFX.levelup();}
   else{codeMsg('INVALID CODE','#ff6a6a');SFX.hurt();}
 }
@@ -842,7 +867,7 @@ function pTileHit(hit){
 function nearestHumanTo(x,y,r){let best=null,bd=r;for(const h of HU){if(h.dead)continue;const d=Math.hypot(h.x-x,h.y-h.h/2-y);if(d<bd){bd=d;best=h;}}return best;}
 
 function updPlayer(dt){
-  const F=FORMS[P.form];
+  updVault();const F=FORMS[P.form];
   const ax=(K('d','arrowright')?1:0)-(K('a','arrowleft')?1:0),ay=(K('s','arrowdown')?1:0)-(K('w','arrowup')?1:0);
   const jumpKey=pressed.w||pressed.arrowup||pressed[' '];
   const pcx=P.x,pcy=P.y-P.h/2,mx=mouse.x+cam.x,my=mouse.y+cam.y,adx=mx-pcx,ady=my-pcy,al=Math.hypot(adx,ady)||1;
@@ -1073,7 +1098,7 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x+OX),Math.roun
 function line(x0,y0,x1,y1,th,col){const dx=x1-x0,dy=y1-y0,n=Math.max(1,Math.ceil(Math.hypot(dx,dy))),o=Math.floor(th/2);ctx.fillStyle=col;for(let i=0;i<=n;i++)ctx.fillRect(Math.round(x0+dx*i/n+OX)-o,Math.round(y0+dy*i/n+OY)-o,th,th);}
 function limb(pts,th,col){for(let i=0;i<pts.length-1;i++)line(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],th+2,OUT);for(let i=0;i<pts.length-1;i++)line(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],th,col);}
 function drawParts(parts){ctx.fillStyle=OUT;for(const p of parts)ctx.fillRect(Math.round(p[0]+OX)-1,Math.round(p[1]+OY)-1,p[2]+2,p[3]+2);for(const p of parts){ctx.fillStyle=p[4];ctx.fillRect(Math.round(p[0]+OX),Math.round(p[1]+OY),p[2],p[3]);}}
-function skullAt(cx,cy,f,sc=1,rot=0,gold=false){ctx.save();ctx.translate(Math.round(cx+OX),Math.round(cy+OY));if(rot)ctx.rotate(Math.round(rot/(Math.PI/4))*(Math.PI/4));if(f<0)ctx.scale(-1,1);ctx.drawImage(SKME&&REDSKULL?SKULL_R:gold?SKULL_G:SKULL,-7*sc,-7*sc,14*sc,14*sc);ctx.restore();}
+function skullAt(cx,cy,f,sc=1,rot=0,gold=false){ctx.save();ctx.translate(Math.round(cx+OX),Math.round(cy+OY));if(rot)ctx.rotate(Math.round(rot/(Math.PI/4))*(Math.PI/4));if(f<0)ctx.scale(-1,1);ctx.drawImage(SKME&&DIAMOND?SKULL_DI:SKME&&REDSKULL?SKULL_R:SKME&&GOLDSKULL?SKULL_AU:gold?SKULL_G:SKULL,-7*sc,-7*sc,14*sc,14*sc);ctx.restore();}
 function boneAt(x,y,rot,dark){ctx.save();ctx.translate(Math.round(x+OX),Math.round(y+OY));ctx.rotate(Math.round(rot/(Math.PI/4))*(Math.PI/4));ctx.drawImage(dark?BONE_D:BONE,-4,-2);ctx.restore();}
 
 function drawSkullForm(){skullAt(P.x,P.y-4,1,1,Math.round(P.rot/(Math.PI/8))*(Math.PI/8));}
@@ -1320,7 +1345,7 @@ function drawHUD(){
 function draw(){
   const sx=shakeA>0?Math.round(rnd(-1,1)*shakeA):0,sy=shakeA>0?Math.round(rnd(-1,1)*shakeA):0;
   const cx=Math.round(cam.x)+sx,cy=Math.round(cam.y)+sy;OX=-cx;OY=-cy;
-  ctx.fillStyle='#07040a';ctx.fillRect(0,0,W,H);ctx.drawImage(WORLD,-cx,-cy);drawMoon();
+  ctx.fillStyle='#07040a';ctx.fillRect(0,0,W,H);ctx.drawImage(WORLD,-cx,-cy);drawMoon();drawVaultPortal();
   drawLampFix();drawAnimDecor();for(const v of VATS)drawVatObj(v);
   for(const b of BN){if(!b.pile&&b.age>37&&Math.floor(time*10)%2)continue;boneAt(b.x,b.y,b.rot,false);}
   if(P){if(state!=='cut'&&state!=='bomb')for(const h of HU)drawLaser(h);for(const h of HU)drawHuman(h);if(state==='cut'||state==='bomb')for(const m of MN)drawMinion(m);if(state!=='over')drawPlayer();
