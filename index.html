@@ -300,7 +300,7 @@ let state='title',time=0,playT=0,overT=0,formT=0,P,HU=[],BN=[],BL=[],PT=[],TX=[]
 let showHelp=false,hitstop=0,shakeA=0,flashT=0,flashC='#fff',showMap=false,msgT=0;
 const cam={x:0,y:0};
 function newPlayer(){return{x:START[0]*TS,y:START[1]*TS,vx:0,vy:0,w:8,h:8,form:0,bones:0,hp:3,inv:1,face:1,charge:0,charging:false,full:false,cd:.3,onGround:false,attached:false,n:{x:0,y:-1},detachT:0,pounceT:0,rot:0,phase:0,leaping:false,leapAir:0,leapC:0,dive:false,smashT:0,punch:null,punchArm:0,arm:null,armSide:0,stomp:null,stompCd:0,drop:false,kills:0,aimx:1,aimy:0,aimd:50,growTry:0,lv:1,xp:0,pend:0,climb:0,climbCd:0,rig:null,sqT:0,bb:null};}
-function setForm(f){const F=FORMS[f];P.form=f;if(canFit(P.x,P.y,F.w,F.h)){P.w=F.w;P.h=F.h;}else{P.w=Math.min(F.w,Math.max(8,P.w));P.h=Math.min(F.h,Math.max(8,P.h));}P.sqT=.3;P.bb=null;P.punch=null;P.arm=null;P.stomp=null;P.leaping=false;P.attached=false;P.charging=false;P.charge=0;P.climb=0;P.ceil=false;P.rig=null;P.trail=null;P.mawL=null;formT=0;}
+function setForm(f){const F=FORMS[f];P.form=f;if(canFit(P.x,P.y,F.w,F.h)){P.w=F.w;P.h=F.h;}else{P.w=Math.min(F.w,Math.max(8,P.w));P.h=Math.min(F.h,Math.max(8,P.h));}P.sqT=.3;P.punch=null;P.arm=null;P.stomp=null;P.leaping=false;P.attached=false;P.charging=false;P.charge=0;P.climb=0;P.ceil=false;P.rig=null;P.trail=null;P.mawL=null;formT=0;}
 function startGame(ch=1){VSTATE.in=false;VSTATE.fed=false;VSTATE.back=null;
   CH=ch;CH2T=0;rebuildWorld(ch);FRESH=grid.slice();saveT=0;if(ch===1){VAT.x=START[0]*TS+4;VAT.y=START[1]*TS;}else{VAT.x=OUTPOST_VAT_X;VAT.y=GROUND*TS;}
   U={hp:1,dmg:1,range:1,speed:1,regen:0,armor:0};LVN={};LVC=[];
@@ -560,7 +560,7 @@ function squeeze(axis,dir){
 }
 function squeezeLogic(ax,ay){
   if(P.form===0)return;
-  if(ax&&P.hx===ax&&(P.form===1||P.form>=5))squeeze('x',ax);
+  if(ax&&P.hx===ax)squeeze('x',ax);
   else if(P.climb&&P.hx===P.climb&&ax===P.climb)squeeze('x',P.climb);
   if(ay>0&&(P.onGround||P.climb||P.attached))squeeze('y',1);
   else if(ay<0&&P.hy===-1)squeeze('y',-1);
@@ -640,10 +640,9 @@ function drawMawLegs(){
   if(!P.mawL)return;const cx=P.x,cy=P.y-P.h/2;
   for(let pass=0;pass<2;pass++)P.mawL.forEach((L,k)=>{
     const dx=L.x-cx,dy=L.y-cy,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,bx=cx+ux*8,by=cy+uy*6,px=-uy,py=ux,bend=(k%2?1:-1)*(6+Math.sin(time*6+k)*3);
-    const mxp=(bx+L.x)/2+px*bend,myp=(by+L.y)/2+py*bend,n=Math.max(2,Math.ceil(l/5));let ox=bx,oy=by;
-    for(let i=1;i<=n;i++){const t=i/n,qx=(1-t)*(1-t)*bx+2*(1-t)*t*mxp+t*t*L.x,qy=(1-t)*(1-t)*by+2*(1-t)*t*myp+t*t*L.y;
-      boneSpr((ox+qx)/2,(oy+qy)/2,Math.atan2(qy-oy,qx-ox),(i+k)%2===0,pass===0);ox=qx;oy=qy;}
-    if(pass===1&&L.ok){rect(L.x-1,L.y-1,3,1,BW);rect(L.x-1,L.y,1,1,BS);rect(L.x+1,L.y,1,1,BS);}
+    const mxp=(bx+L.x)/2+px*bend,myp=(by+L.y)/2+py*bend,n=7;let ox=bx,oy=by;
+    if(pass===0)for(let i=1;i<=n;i++){const t=i/n,qx=(1-t)*(1-t)*bx+2*(1-t)*t*mxp+t*t*L.x,qy=(1-t)*(1-t)*by+2*(1-t)*t*myp+t*t*L.y;
+      bpush((ox+qx)/2,(oy+qy)/2,Math.atan2(qy-oy,qx-ox),(i+k)%2===0);ox=qx;oy=qy;}
   });
 }
 // ================= levels + upgrades =================
@@ -1077,7 +1076,7 @@ function updBones(dt){
     else{b.vy+=600*dt;const nx=b.x+b.vx*dt;if(solidPx(nx,b.y)){b.vx*=-.4;}else b.x=nx;
       const ny=b.y+b.vy*dt,tb=tile(Math.floor(b.x/TS),Math.floor(ny/TS));
       if(isSolid(tb)||(tb===5&&b.vy>0&&Math.floor(b.y/TS)<Math.floor(ny/TS))){b.vy*=-.3;b.vx*=.75;if(Math.abs(b.vy)<20)b.vy=0;}else b.y=ny;}
-    if(state==='play'&&b.age>(b.pile?1.6:.3)&&d<cr){b.dead=true;P.bones++;P.bcombo=(P.bcT>0?(P.bcombo||0)+1:0);P.bcT=.7;SFX.bone(P.bcombo);part(b.x,b.y,0,-30,.3,'#ffffff');const mh=maxHP();if(P.hp<mh){P.hp=Math.min(mh,P.hp+1);SFX.heal();addText(P.x+rnd(-6,6),P.y-P.h-6,'+1','#6aff8a');}}
+    if(state==='play'&&b.age>(b.pile?1.6:.3)&&d<cr){b.dead=true;P.bones++;boneIn(b.x,b.y);P.bcombo=(P.bcT>0?(P.bcombo||0)+1:0);P.bcT=.7;SFX.bone(P.bcombo);part(b.x,b.y,0,-30,.3,'#ffffff');const mh=maxHP();if(P.hp<mh){P.hp=Math.min(mh,P.hp+1);SFX.heal();addText(P.x+rnd(-6,6),P.y-P.h-6,'+1','#6aff8a');}}
     if(!b.pile&&b.age>40)b.dead=true;}
   BN=BN.filter(b=>!b.dead);
 }
@@ -1165,22 +1164,43 @@ function chain(pts,n,d,off=0,jit=.5){
 }
 function blob(cx,cy,rx,ry,n,d){for(let j=0;j<n;j++){const R=RT[SB.k++%900],a=R[0]*6.283,r=Math.sqrt(R[1]);bpush(cx+Math.cos(a)*rx*r,cy+Math.sin(a)*ry*r,R[2]*6.283,d);}}
 function skullMark(x,y,f,rot=0,gold=false){SB.skull={x,y,f,rot,gold,i:SB.T.length};}
-function renderBones(dt){
-  const T=SB.T;let B=P.bb;
-  const cx=P.x,cy=P.y-P.h/2,k=1-Math.exp(-dt*24),FF=FORMS[P.form],sq=P.w<FF.w-1||P.h<FF.h-1;
-  if(sq){const cs=Math.max(4,Math.min(P.w,P.h)),kk=Math.max(1,Math.round(cs/5));let dsp=0;
-    for(const t of T){if(solidPx(t.x,t.y)||!losFast(cx,cy,t.x,t.y)){const j=dsp++,pt=trailAt(Math.floor(j/kk)*3.2+Math.max(P.w,P.h)*.4),ln=((j%kk)-(kk-1)/2)*4;t.x=pt.x+pt.nx*ln;t.y=pt.y+pt.ny*ln;}}}
-  if(!B||B.form!==P.form||B.parts.length!==T.length){B={form:P.form,parts:T.map(t=>({x:t.x,y:t.y})),sx:SB.skull.x,sy:SB.skull.y};P.bb=B;}
-  const settle=(p,tx,ty,kk)=>{p.x+=(tx-p.x)*kk;p.y+=(ty-p.y)*kk;
-    if(solidPx(p.x,p.y)){let dx=cx-p.x,dy=cy-p.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;for(let s=0;s<60&&solidPx(p.x,p.y);s++){p.x+=dx;p.y+=dy;}}};
-  for(let i=0;i<T.length;i++)settle(B.parts[i],T[i].x,T[i].y,k);
-  const sk={x:B.sx,y:B.sy};settle(sk,SB.skull.x,SB.skull.y,1-Math.exp(-dt*40));B.sx=sk.x;B.sy=sk.y;P.skx=sk.x;P.sky=sk.y;
-  for(let i=0;i<T.length;i++){const p=B.parts[i];boneSpr(p.x,p.y,T[i].r,false,true);}
-  const S=SB.skull;
-  for(let i=0;i<=T.length;i++){
-    if(i===S.i)skullAt(sk.x,sk.y,S.f,1,S.rot,S.gold);
-    if(i<T.length){const p=B.parts[i];boneSpr(p.x,p.y,T[i].r,T[i].d,false);}
-  }
+// ===== LIQUID BONE MASS: every bone you own is a real particle that hits the map =====
+// the form shapes only give TARGETS; the bones flow toward them, pile against walls, and pour through gaps
+const MAXB=420;let BONEQ=[];
+function boneIn(x,y,n=1){for(let i=0;i<n;i++)BONEQ.push([x+rnd(-3,3),y+rnd(-3,3),time]);if(BONEQ.length>60)BONEQ.splice(0,BONEQ.length-60);}
+function renderBones(dt,o={}){
+  const T=SB.T,M=T.length,cx=P.x,cy=P.y-P.h/2,FF=FORMS[P.form];
+  let B=P.bb;if(!B)B=P.bb={parts:[],sx:SB.skull?SB.skull.x:cx,sy:SB.skull?SB.skull.y:cy,fr:0};B.fr++;
+  const N=Math.min(MAXB,Math.max(0,P.bones|0)),PS=B.parts;
+  while(PS.length<N){const q=BONEQ.length?BONEQ.shift():null,ok=q&&time-q[2]<1.5&&Math.hypot(q[0]-cx,q[1]-cy)<400;
+    PS.push({x:ok?q[0]:cx+rnd(-3,3),y:ok?q[1]:cy+rnd(-3,3),vx:0,vy:0,vis:true,stuck:0,s:Math.random()*6.28});}
+  while(PS.length>N){const p=PS.pop();if(dt>0)part(p.x,p.y,rnd(-40,40),-rnd(20,80),.5,BS,1,500);}
+  const sq=P.w<FF.w-1||P.h<FF.h-1,cs=Math.max(4,Math.min(P.w,P.h)),kk=Math.max(1,Math.round(cs/5));
+  let queue=0;const tgt=new Array(PS.length);
+  for(let i=0;i<PS.length;i++){const p=PS[i];if(!M){tgt[i]={x:cx,y:cy,r:p.s,d:false,sl:0};continue;}
+    let sl,layer=0;if(PS.length<=M)sl=Math.floor(i*M/PS.length);else{sl=i%M;layer=Math.floor(i/M);}
+    const t=T[sl],R=RT[(i*13+5)%900],off=Math.min(9,layer*2.4),a=R[0]*6.283;let tx=t.x+Math.cos(a)*off,ty=t.y+Math.sin(a)*off*.8;
+    if(((i+B.fr)&3)===0)p.vis=!solidPx(tx,ty)&&losFast(cx,cy,tx,ty);
+    if(!p.vis&&(sq||p.stuck>.5)){const j=queue++,pt=trailAt(Math.floor(j/kk)*3.2+Math.max(P.w,P.h)*.35),ln=((j%kk)-(kk-1)/2)*4;tx=pt.x+pt.nx*ln;ty=pt.y+pt.ny*ln;}
+    tgt[i]={x:tx,y:ty,r:t.r,d:t.d,sl};}
+  if(dt>0)for(let i=0;i<PS.length;i++){const p=PS[i],t=tgt[i],dx=t.x-p.x,dy=t.y-p.y,dist=Math.hypot(dx,dy);
+    if(dist>220){p.x=cx+rnd(-2,2);p.y=cy+rnd(-2,2);p.vx=P.vx;p.vy=P.vy;continue;}
+    p.vx+=dx*700*dt;p.vy+=dy*700*dt;const dm=Math.exp(-18*dt);p.vx*=dm;p.vy*=dm;
+    const sp=Math.hypot(p.vx,p.vy);if(sp>700){p.vx*=700/sp;p.vy*=700/sp;}
+    let hitw=false;const nx=p.x+p.vx*dt;if(solidPx(nx,p.y)){p.vx*=-.15;hitw=true;}else p.x=nx;
+    const ny=p.y+p.vy*dt;if(solidPx(p.x,ny)){p.vy*=-.15;p.vx*=.8;hitw=true;}else p.y=ny;
+    if(solidPx(p.x,p.y)){let ux=cx-p.x,uy=cy-p.y;const l=Math.hypot(ux,uy)||1;ux/=l;uy/=l;for(let s2=0;s2<40&&solidPx(p.x,p.y);s2++){p.x+=ux;p.y+=uy;}}
+    p.stuck=hitw&&dist>6?p.stuck+dt:Math.max(0,p.stuck-dt*2);
+    p.s+=(p.vx*.002+(hitw?.05:0));}
+  if(o.noSkull){P.skx=cx;P.sky=cy;}
+  else{let gx=SB.skull.x,gy=SB.skull.y;if(solidPx(gx,gy)||!losFast(cx,cy,gx,gy)){gx=cx;gy=cy;}const sk={x:B.sx,y:B.sy},kq=1-Math.exp(-dt*40);sk.x+=(gx-sk.x)*kq;sk.y+=(gy-sk.y)*kq;
+    if(solidPx(sk.x,sk.y)){sk.x=cx;sk.y=cy;}B.sx=sk.x;B.sy=sk.y;P.skx=sk.x;P.sky=sk.y;}
+  const rot=(p,t)=>t.r+(Math.hypot(p.vx,p.vy)>90?p.s:0);
+  for(let i=0;i<PS.length;i++)boneSpr(PS[i].x,PS[i].y,rot(PS[i],tgt[i]),false,true);
+  const si=o.noSkull?1e9:SB.skull.i;
+  for(let i=0;i<PS.length;i++)if(tgt[i].sl<si)boneSpr(PS[i].x,PS[i].y,rot(PS[i],tgt[i]),tgt[i].d,false);
+  if(!o.noSkull){const S=SB.skull;skullAt(B.sx,B.sy,S.f,1,S.rot,S.gold);}
+  for(let i=0;i<PS.length;i++)if(tgt[i].sl>=si)boneSpr(PS[i].x,PS[i].y,rot(PS[i],tgt[i]),tgt[i].d,false);
 }
 // ---------- form shapes ----------
 const sqz=()=>[1,1];
@@ -1275,22 +1295,24 @@ function drawPlayerI(){
   if(P.form>0&&(!P.rig||P.rig.form!==P.form))updRig(0);
   const blink=P.inv>0&&Math.floor(time*20)%2===0&&state==='play';if(blink)ctx.globalAlpha=.35;
   const jx=P.charging?Math.round(rnd(-1,1)*P.charge*1.2):0;P.x+=jx;
-  if(P.form===0){skullAt(P.x,P.y-4,1,1,Math.round(P.rot/(Math.PI/8))*(Math.PI/8));P.skx=P.x;P.sky=P.y-4;P.bb=null;}
-  else{if(P.form===5)drawMawLegs();if(P.form===6)drawBehLegs();sbStart();[null,shapeSpider,shapeSkeleton,shapeGorilla,shapeGiant,shapeBlob,shapeBehemoth][P.form]();renderBones(state==='play'||state==='cut'?DRAW_DT:0);if(P.form>=5)drawBlobExtras();if(SB.punch)drawPunchArm(SB.punch);}
+  const bdt=state==='play'||state==='cut'?DRAW_DT:0;
+  if(P.form===0){sbStart();const n=Math.min(P.bones|0,12);for(let k=0;k<n;k++){const a=P.rot*.5+k/Math.max(1,n)*6.283;bpush(P.x+Math.cos(a)*6,P.y-4+Math.sin(a)*6,a+1.57,k%2===0);}
+    renderBones(bdt,{noSkull:true});skullAt(P.x,P.y-4,1,1,Math.round(P.rot/(Math.PI/8))*(Math.PI/8));P.skx=P.x;P.sky=P.y-4;}
+  else{const FF=FORMS[P.form],ow=P.w,oh=P.h;sbStart();P.w=FF.w;P.h=FF.h;
+    try{if(P.form===5)drawMawLegs();if(P.form===6)drawBehLegs();[null,shapeSpider,shapeSkeleton,shapeGorilla,shapeGiant,shapeBlob,shapeBehemoth][P.form]();}finally{P.w=ow;P.h=oh;}
+    renderBones(bdt);if(P.form>=5)drawBlobExtras();if(SB.punch)drawPunchArm(SB.punch);}
   P.x-=jx;ctx.globalAlpha=1;
 }
 
 // ---------- Bone Behemoth: thick jointed spider legs + huge bone body ----------
-function boneSeg(ax,ay,bx,by,thick,k){const l=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/l,uy=(by-ay)/l,px=-uy,py=ux,n=Math.max(2,Math.ceil(l/4)),r=Math.atan2(by-ay,bx-ax);
-  for(let pass=0;pass<2;pass++)for(let i=0;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;for(let w=-thick;w<=thick;w+=2)boneSpr(x+px*w,y+py*w,r+(w?.25*w:0),(i+k+w)%2===0,pass===0);}}
+function boneSeg(ax,ay,bx,by,thick,k){const l=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/l,uy=(by-ay)/l,px=-uy,py=ux,n=6,r=Math.atan2(by-ay,bx-ax);
+  for(let i=0;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;for(let w=-thick;w<=thick;w+=2)bpush(x+px*w,y+py*w,r+(w?.25*w:0),(i+k+w)%2===0);}}
 function drawBehLegs(){
   if(!P.mawL)return;const cx=P.x,cy=P.y-P.h/2,sx=P.w/FORMS[6].w,sy=P.h/FORMS[6].h;
   P.mawL.forEach((L,k)=>{const dx=L.x-cx,dy=L.y-cy,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
     const hx=cx+ux*22*sx,hy=cy+uy*14*sy,side=(k%2?1:-1),fx=L.x,fy=L.y,mx=(hx+fx)/2,my=(hy+fy)/2,seg=Math.hypot(fx-hx,fy-hy);
     const lift=Math.max(10,26-seg*.25)+Math.sin(time*5+k)*2;let kx=mx-uy*side*lift*.6,ky=my-lift; // knees rise up like a spider's
-    boneSeg(hx,hy,kx,ky,2,k);boneSeg(kx,ky,fx,fy,1,k+1);
-    rect(kx-2,ky-2,5,5,OUT);rect(kx-1,ky-1,3,3,BW);rect(kx-1,ky+1,3,1,BS);
-    if(L.ok){rect(fx-1,fy-2,3,3,OUT);rect(fx,fy-1,1,2,BW);}});
+    boneSeg(hx,hy,kx,ky,2,k);boneSeg(kx,ky,fx,fy,1,k+1);});
 }
 function shapeBehemoth(){
   const cx=P.x,cy=P.y-P.h/2,pul=1+Math.sin(time*2.4)*.04,sx=P.w/FORMS[6].w,sy=P.h/FORMS[6].h;
@@ -1305,7 +1327,7 @@ function shapeBehemoth(){
 function addTent(h){const cx=P.x,cy=P.y-P.h/2;h.tent=true;P.tents.push({h,st:'reach',t:0,dur:Math.max(.12,Math.hypot(h.x-cx,h.y-h.h/2-cy)/320),x:cx,y:cy,seed:Math.random()*6});SFX.swing();}
 function eatHuman(h){
   if(h.dead)return;h.dead=true;h.grabbed=false;P.kills++;h.spawn.timer=14;
-  const n=HT[h.type].bones;P.bones+=n;P.hp=Math.min(maxHP(),P.hp+n*2);gainXP({sci:1,guard:2,heavy:4,soldier:2}[h.type]);
+  const n=HT[h.type].bones;P.bones+=n;boneIn(h.x,h.y-h.h/2,n);P.hp=Math.min(maxHP(),P.hp+n*2);gainXP({sci:1,guard:2,heavy:4,soldier:2}[h.type]);
   blood(h.x,h.y-h.h/2,30,0,-80,true);addText(h.x,h.y-28,'+'+n+' BONES','#6aff8a');SFX.chomp();shake(3);hitstop=Math.max(hitstop,.03);
 }
 function updTents(dt){
