@@ -301,7 +301,7 @@ const cam={x:0,y:0};
 function newPlayer(){return{x:START[0]*TS,y:START[1]*TS,vx:0,vy:0,w:8,h:8,form:0,bones:0,hp:3,inv:1,face:1,charge:0,charging:false,full:false,cd:.3,onGround:false,attached:false,n:{x:0,y:-1},detachT:0,pounceT:0,rot:0,phase:0,leaping:false,leapAir:0,leapC:0,dive:false,smashT:0,punch:null,punchArm:0,arm:null,armSide:0,stomp:null,stompCd:0,drop:false,kills:0,aimx:1,aimy:0,aimd:50,growTry:0,lv:1,xp:0,pend:0,climb:0,climbCd:0,rig:null,sqT:0,bb:null};}
 function setForm(f){const F=FORMS[f];P.form=f;if(canFit(P.x,P.y,F.w,F.h)){P.w=F.w;P.h=F.h;}else{P.w=Math.min(F.w,Math.max(8,P.w));P.h=Math.min(F.h,Math.max(8,P.h));}P.sqT=.3;P.bb=null;P.punch=null;P.arm=null;P.stomp=null;P.leaping=false;P.attached=false;P.charging=false;P.charge=0;P.climb=0;P.ceil=false;P.rig=null;P.trail=null;P.mawL=null;formT=0;}
 function startGame(ch=1){VSTATE.in=false;VSTATE.fed=false;VSTATE.back=null;
-  CH=ch;CH2T=0;rebuildWorld(ch);if(ch===1){VAT.x=START[0]*TS+4;VAT.y=START[1]*TS;}else{VAT.x=OUTPOST_VAT_X;VAT.y=GROUND*TS;}
+  CH=ch;CH2T=0;rebuildWorld(ch);FRESH=grid.slice();saveT=0;if(ch===1){VAT.x=START[0]*TS+4;VAT.y=START[1]*TS;}else{VAT.x=OUTPOST_VAT_X;VAT.y=GROUND*TS;}
   U={hp:1,dmg:1,range:1,speed:1,regen:0,armor:0};LVN={};LVC=[];
   P=newPlayer();P.hp=maxHP();HU=[];BN=[];BL=[];PT=[];TX=[];RG=[];
   SP=(ch===2?SPAWNS.concat(SPAWNS2):SPAWNS).map(s=>({type:s[0],x:s[1]*TS+4,y:s[2]*TS,h:null,timer:0}));
@@ -312,6 +312,24 @@ function startGame(ch=1){VSTATE.in=false;VSTATE.fed=false;VSTATE.back=null;
   state='intro';playT=0;formT=0;SFX.menu();
 }
 
+
+// ================= saved progress (ck_ keys sync to the player's Pixel Pantry account through pp-sync) =================
+const SAVEK='ck_save';let FRESH=null,saveT=0,SAVEC=null,saveFlash=0;
+function readSave(){try{const s=localStorage.getItem(SAVEK);return s?JSON.parse(s):null;}catch(e){return null;}}
+function writeSave(o){try{if(o)localStorage.setItem(SAVEK,JSON.stringify(o));else localStorage.removeItem(SAVEK);}catch(e){}SAVEC=o;}
+function saveNow(){if(!P||state!=='play'||VSTATE.in||!FRESH||P.hidden)return;
+  const broke=[];for(let i=0;i<grid.length;i++)if(grid[i]===0&&FRESH[i]!==0)broke.push(i);
+  writeSave({v:1,ch:CH,form:P.form,bones:P.bones,hp:P.hp,lv:P.lv,xp:P.xp,pend:P.pend,kills:P.kills,U:U,LVN:LVN,x:Math.round(P.x),y:Math.round(P.y),broke:broke,pt:Math.round(playT),t:Date.now()});saveFlash=1.5;}
+function continueGame(){const s=readSave();if(!s){startGame();return;}
+  startGame(s.ch===2?2:1);if(s.fresh)return;
+  for(const i of s.broke||[]){if(i>=0&&i<grid.length)grid[i]=0;}
+  for(const i of s.broke||[]){const tx=i%MW,ty=(i/MW)|0;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){const x=tx+k,y=ty+j;if(x>=0&&y>=0&&x<MW&&y<MH){drawTile(WG,x,y);miniPx(x,y);}}}
+  shatter(VAT,true);PT=[];P.hidden=false;P.x=s.x;P.y=s.y;P.vx=0;P.vy=0;P.inv=1.5;
+  U=Object.assign({hp:1,dmg:1,range:1,speed:1,regen:0,armor:0},s.U||{});LVN=s.LVN||{};
+  setForm(Math.max(0,Math.min(FORMS.length-1,s.form|0)));P.bones=s.bones|0;P.lv=s.lv||1;P.xp=s.xp||0;P.pend=s.pend||0;P.kills=s.kills||0;
+  P.hp=Math.max(1,Math.min(s.hp||maxHP(),maxHP()));playT=s.pt||0;state='play';
+  cam.x=clamp(P.x-W/2,0,WW-W);cam.y=clamp(P.y-H/2,0,WH-H+110);codeMsg('WELCOME BACK, KING','#ffd23b');SFX.ready();
+}
 // ================= helpers =================
 const shake=a=>{shakeA=Math.max(shakeA,a);};
 function part(x,y,vx,vy,life,col,s=1,g=0){PT.push({x,y,vx,vy,life,max:life,col,s,g});}
@@ -745,7 +763,7 @@ function drawShells(){for(const s of SHL){rect(s.x-3,s.y-3,6,6,OUT);rect(s.x-2,s
 // ================= codes, red skull, dev mode, chapter 2 rules =================
 let CODE=null,CODEMSG=null,REDSKULL=false,DEV=false,DEVDI=2,SKME=false;
 const DEVDM=[.25,.5,1,2,4,8,16];
-let GOLDSKULL=false;try{REDSKULL=localStorage.getItem('ck_redskull')==='1';GOLDSKULL=localStorage.getItem('ck_goldskull')==='1';}catch(e){}
+SAVEC=readSave();let GOLDSKULL=false;try{REDSKULL=localStorage.getItem('ck_redskull')==='1';GOLDSKULL=localStorage.getItem('ck_goldskull')==='1';}catch(e){}
 const SKULL_DI=sprite(SK.map(r=>r.replace(/w/g,'u').replace(/g/g,'v').replace(/R/g,'C')),{...PAL,u:'#bff6ff',v:'#5ac8e8',C:'#ff4ad8'});let DIAMOND=false,DIAOWN=false;try{DIAOWN=localStorage.getItem('ck_diamond_own')==='1';DIAMOND=DIAOWN&&localStorage.getItem('ck_diamond')==='1';}catch(e){}
 const SKULL_AU=sprite(SK.map(r=>r.replace(/w/g,'u').replace(/g/g,'v').replace(/R/g,'C')),{...PAL,u:'#ffd23b',v:'#c8901a',C:'#7ad8ff'});
 const SKULL_R=sprite(SK.map(r=>r.replace(/w/g,'r').replace(/g/g,'q').replace(/R/g,'Y')),{...PAL,r:'#d83a3a',q:'#9a1a2a'});
@@ -818,7 +836,7 @@ function hurtPlayer(d,sx){
   if(P.hp<=0)shrink();
 }
 function shrink(){
-  if(P.form===0){state='over';overT=0;SFX.die();sparks(P.x,P.y-4,30,[BW,BS]);return;}
+  if(P.form===0){writeSave({v:1,ch:CH,fresh:true});state='over';overT=0;SFX.die();sparks(P.x,P.y-4,30,[BW,BS]);return;}
   const base=NEED(P.form-1),drop=Math.floor((P.bones-base)*.6);
   P.bones=base;setForm(P.form-1);P.hp=maxHP();P.inv=1.5;
   for(let i=0;i<drop;i++)spawnBone(P.x,P.y-6);
@@ -1070,7 +1088,12 @@ function update(dt){
   if(pressed.m){muted=!muted;if(AMB)AMB.gain.value=muted?0:.035;}
   if(pressed.n||pressed.tab)showMap=!showMap;
   if(pressed.h)showHelp=!showHelp;
-  if(state==='title'){if(pressed[' ']||pressed.mouse||pressed.enter)startGame();clearPressed();return;}
+  if(state==='title'){if(SAVEC&&!SAVEC.fresh||SAVEC&&SAVEC.ch===2){const b=titleBtns();
+      if(pressed.mouse){if(inR(b[0]))continueGame();else if(inR(b[1])){writeSave(null);startGame();}}
+      else if(pressed[' ']||pressed.enter)continueGame();}
+    else if(pressed[' ']||pressed.mouse||pressed.enter)startGame();clearPressed();return;}
+  if(state==='play'){saveT+=dt;if(saveT>4){saveT=0;saveNow();}}
+  if(saveFlash>0)saveFlash-=dt;
   if(state==='intro'){introT+=dt;updFx(dt);if(introT>=.55&&!VAT.broken)burstVat();clearPressed();return;}
   if(state==='cut'){updCut(dt);updEndMenu();clearPressed();return;}
   if(state==='bomb'){updBomb(dt);clearPressed();return;}
@@ -1327,7 +1350,7 @@ function drawHUD(){
   ctx.drawImage(BONE,8,26);
   if(P.form<LAST){const a=NEED(P.form),b=NEED(P.form+1),pr=clamp((P.bones-a)/(b-a),0,1);ctx.fillStyle='#2a2236';ctx.fillRect(20,27,86,5);ctx.fillStyle=BW;ctx.fillRect(20,27,Math.round(86*pr),5);ctx.fillStyle=BS;ctx.fillRect(20,31,Math.round(86*pr),1);txt(P.bones+'/'+b,139,27,BW,1,'right');}
   else txt('FULLY GROWN  '+P.bones,20,27,'#ffd23b');
-  panel(W-70,4,66,14);txt('KILLS '+P.kills,W-8,8,BW,1,'right');
+  panel(W-70,4,66,14);txt('KILLS '+P.kills,W-8,8,BW,1,'right');if(saveFlash>0&&saveFlash<1.4){ctx.globalAlpha=Math.min(1,saveFlash);txt('SAVED',W-8,21,'#6aff8a',1,'right');ctx.globalAlpha=1;}
   txt('LV '+P.lv,8,36,'#6aff8a');ctx.fillStyle='#2a2236';ctx.fillRect(28,37,86,3);ctx.fillStyle='#6aff8a';ctx.fillRect(28,37,Math.round(86*clamp(P.xp/xpNeed(),0,1)),3);txt(P.xp+'/'+xpNeed(),139,36,'#6aff8a',1,'right');
   if(P.form<LAST){txt('NEXT: '+FORMS[P.form+1].name,8,50,'#8a82a0');}
   if(formT<10||showHelp){ctx.globalAlpha=formT<9||showHelp?1:10-formT;panel(4,H-21,W-8,17);
@@ -1372,10 +1395,17 @@ function draw(){
   if(state==='code'&&CODE)drawCode();
   drawCodeMsg(DRAW_DT);
 }
+const inR=r=>mouse.x>r.x&&mouse.x<r.x+r.w&&mouse.y>r.y&&mouse.y<r.y+r.h;
+const titleBtns=()=>[{x:W/2-44,y:H-58,w:88,h:18},{x:W/2-34,y:H-34,w:68,h:13}];
 function drawTitle(){
   ctx.fillStyle='rgba(6,4,10,.45)';ctx.fillRect(0,0,W,H);
   txt('CALCIUM KING',W/2,16,BW,4,'center');
   txt('ESCAPE THE FACILITY. EAT THEIR BONES. GROW.',W/2,42,BS,1,'center');
+  if(SAVEC&&!SAVEC.fresh||SAVEC&&SAVEC.ch===2){const b=titleBtns(),pul=Math.floor(time*2)%2===0;
+    b.forEach((r,i)=>{const hov=inR(r);ctx.fillStyle=OUT;ctx.fillRect(r.x-1,r.y-1,r.w+2,r.h+2);ctx.fillStyle=hov?'#8a1424':i?'#2a0810':'#4a0a14';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.fillStyle=hov||(pul&&!i)?'#c8a040':'#8a6a2a';ctx.fillRect(r.x,r.y,r.w,1);ctx.fillRect(r.x,r.y+r.h-1,r.w,1);
+      txt(i?'NEW GAME':'CONTINUE',W/2,r.y+(i?4:4),hov?'#ffffff':i?'#c8b890':'#ffd23b',i?1:2,'center');});
+    const S=SAVEC;txt(S.fresh?'START OF CHAPTER 2':'CHAPTER '+S.ch+'  '+FORMS[S.form||0].name.toUpperCase()+'  LV '+(S.lv||1),W/2,b[0].y-9,'#8a82a0',1,'center');
+    txt('M MUTE',W-6,H-9,'#6a6280',1,'right');txt('0 CODES',6,H-9,'#6a6280');return;}
   const bx=W/2-30,by=H-50,hov=mouse.x>bx&&mouse.x<bx+60&&mouse.y>by&&mouse.y<by+18,pul=Math.floor(time*2)%2===0;
   ctx.fillStyle=OUT;ctx.fillRect(bx-1,by-1,62,20);ctx.fillStyle=hov?'#8a1424':'#4a0a14';ctx.fillRect(bx,by,60,18);ctx.fillStyle=hov||pul?'#c8a040':'#8a6a2a';ctx.fillRect(bx,by,60,1);ctx.fillRect(bx,by+17,60,1);
   txt('PLAY',W/2,by+4,hov?'#ffffff':'#ffd23b',2,'center');
@@ -1460,7 +1490,7 @@ function drawBrazLight(){
 // ---------- cutscene ----------
 let cutT=0;
 function startCut(){
-  state='cut';cutT=0;CS={};MN=[];BL=[];P.charging=false;P.charge=0;P.punch=null;P.arm=null;P.stomp=null;P.climb=0;P.ceil=false;P.attached=false;
+  writeSave(CH===1?{v:1,ch:2,fresh:true}:null);state='cut';cutT=0;CS={};MN=[];BL=[];P.charging=false;P.charge=0;P.punch=null;P.arm=null;P.stomp=null;P.climb=0;P.ceil=false;P.attached=false;
   if(P.tents){for(const t of P.tents)if(t.h){t.h.grabbed=false;t.h.tent=false;}P.tents=[];}
   for(const h of HU){h.stun=999;h.aim=0;}
   [110,98,82,73].forEach((f,i)=>tone(f,f*.99,1.6,'sawtooth',.05,i*.5));
