@@ -49,12 +49,68 @@ function txt(s,x,y,col='#fff',sc=1,align='left',sh=OUT){
 
 // ================= audio =================
 let AC=null,master=null,muted=false,NB=null;
-function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);startAmbient();}catch(e){AC=null;}}
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);startAmbient();musInit();}catch(e){AC=null;}}
 let AMB=null;function startAmbient(){if(!AC||AMB)return;AMB=AC.createGain();AMB.gain.value=muted?0:.035;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=260;f.connect(AMB);AMB.connect(master);
   for(const hz of [55,55.6,82.4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(f);o.start();}
   const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=.07;lg.gain.value=120;l.connect(lg);lg.connect(f.frequency);l.start();}
 function tone(f0,f1,dur,type='square',vol=.1,delay=0){if(!AC||muted)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);}
 function noise(dur,vol=.15,freq=1200,delay=0){if(!AC||muted)return;if(!NB){NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.02);}
+// ================= MUSIC: little chiptune sequencer (dungeon beats, surface beats, throne theme) =================
+let MUS=null,musicOn=true,MTRACK=null,MSTEP=0,MNEXT=0,MTIMER=null;
+try{musicOn=localStorage.getItem('ck_music')!=='0';}catch(e){}
+const NOTE=n=>440*Math.pow(2,(n-69)/12);
+// patterns: 16 steps per bar; prog = bar roots (midi); bass/arp/lead use semitone offsets from the bar root (null = rest)
+const TRACKS={
+  title:{bpm:78,prog:[57,55,53,52],kick:'x...............',snare:'................',hat:'........x.......',
+    bass:[0,null,null,null,null,null,null,null,7,null,null,null,null,null,null,null],
+    arp:[0,3,7,12,7,3,0,3,0,3,7,12,15,12,7,3],arpT:'triangle',lead:null,minor:true},
+  dungeon:{bpm:108,prog:[57,57,53,52],kick:'x.....x...x.....',snare:'....x.......x...',hat:'x.x.x.x.x.x.x.xx',
+    bass:[0,null,0,12,null,0,null,7,0,null,0,12,null,10,null,7],
+    arp:[0,7,12,7,3,7,12,15,0,7,12,7,3,7,12,15],arpT:'square',
+    lead:[12,null,null,15,null,14,12,null,10,null,12,null,7,null,null,null,  12,null,null,15,null,17,19,null,17,null,15,14,12,null,null,null,
+          8,null,null,12,null,10,8,null,7,null,8,null,5,null,null,null,  11,null,null,14,null,12,11,null,8,null,7,null,null,null,null,null]},
+  surface:{bpm:136,prog:[50,50,46,48],kick:'x...x...x...x...',snare:'....x.......x..x',hat:'.x.x.x.x.x.x.xxx',
+    bass:[0,0,12,0,0,12,0,10,0,0,12,0,7,0,10,12],
+    arp:[12,15,19,15,12,15,19,22,12,15,19,15,24,22,19,15],arpT:'square',
+    lead:[24,null,22,null,24,null,27,null,26,null,null,24,22,null,19,null,  24,null,22,null,24,null,27,null,29,null,27,26,24,null,null,null,
+          22,null,20,null,22,null,26,null,24,null,null,22,20,null,17,null,  19,null,null,22,null,24,26,null,27,null,26,null,24,null,null,null]},
+  throne:{bpm:92,prog:[48,44,46,43],kick:'x.......x.......',snare:'....x.......x.xx',hat:'x...x...x...x...',
+    bass:[0,null,null,0,null,null,7,null,0,null,null,0,null,12,7,null],
+    arp:[0,3,7,12,15,12,7,3,0,3,7,12,15,19,15,12],arpT:'triangle',
+    lead:[12,null,null,null,15,null,19,null,24,null,null,null,22,null,19,null,  20,null,null,null,19,null,15,null,17,null,null,null,null,null,null,null]}
+};
+function musInit(){if(!AC||MUS)return;MUS=AC.createGain();MUS.gain.value=(muted||!musicOn)?0:.2;MUS.connect(master);MNEXT=AC.currentTime+.1;MTIMER=setInterval(musTick,25);}
+function mVol(){if(MUS)MUS.gain.setTargetAtTime((muted||!musicOn)?0:.2,AC.currentTime,.1);}
+function mNote(f,t,dur,type,vol,cut){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  if(cut){const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cut;o.connect(fl);fl.connect(g);}else o.connect(g);g.connect(MUS);o.start(t);o.stop(t+dur+.02);}
+function mNoise(t,dur,vol,type,freq){if(!NB){NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  const s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(MUS);s.start(t,Math.random()*.5);s.stop(t+dur+.02);}
+function mKick(t){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.14);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g);g.connect(MUS);o.start(t);o.stop(t+.2);}
+function wantTrack(){
+  if(state==='title'||state==='code')return 'title';
+  if(state==='cut'||state==='bomb')return 'throne';
+  if(!P)return 'dungeon';
+  if(P.x>THRONE.x-300&&Math.abs(P.y-THRONE.y)<220)return 'throne';
+  return CH===2&&P.y<(GROUND+3)*TS?'surface':'dungeon';
+}
+function musTick(){
+  if(!AC||!MUS)return;const want=wantTrack();
+  if(want!==MTRACK){MTRACK=want;MSTEP=0;MNEXT=Math.max(MNEXT,AC.currentTime+.05);}
+  const T=TRACKS[MTRACK],sd=60/T.bpm/4;
+  if(MNEXT<AC.currentTime-.3)MNEXT=AC.currentTime+.05;
+  while(MNEXT<AC.currentTime+.15){
+    const t=MNEXT,st=MSTEP%16,bar=Math.floor(MSTEP/16)%T.prog.length,root=T.prog[bar];
+    if(!(muted||!musicOn)&&state!=='pause'){
+      if(T.kick[st]==='x')mKick(t);
+      if(T.snare[st]==='x')mNoise(t,.12,.35,'bandpass',1800);
+      if(T.hat[st]==='x')mNoise(t,.03,.12,'highpass',7000);
+      const b=T.bass[st];if(b!==null&&b!==undefined)mNote(NOTE(root-12+b),t,sd*1.6,'triangle',.55,900);
+      const a=T.arp[st];if(a!==null&&a!==undefined)mNote(NOTE(root+a),t,sd*.9,T.arpT,.05,2400);
+      if(T.lead){const L=T.lead[MSTEP%T.lead.length];if(L!==null&&L!==undefined)mNote(NOTE(T.prog[0]+L),t,sd*2.2,'square',.07,3200);}
+    }
+    MNEXT+=sd;MSTEP++;
+  }
+}
 const SFX={
   hit:p=>{noise(.12,.22,700+900*p);tone(240,55,.12+.08*p,'square',.1);},
   bump:()=>noise(.06,.07,500),
@@ -277,7 +333,7 @@ const HINTS=[
  'A/D WALK (SHIFT RUN)  W JUMP  PUSH INTO WALL: CLIMB  CLICK: PUNCH  HOLD: HAYMAKER',
  'A/D RUN  W JUMP  PUSH INTO WALL: CLIMB  HOLD+RELEASE CLICK: LEAP SMASH  RCLICK: DIVE',
  'A/D WALK  W JUMP  PUSH INTO WALL: CLIMB  CLICK: ARM SMASH  RCLICK OR E: STOMP',
- 'WASD: TENTACLES GRAB ANY SURFACE IN REACH  SPACE LUNGE  ARMS EAT HUMANS  CLICK: GRAB',
+ 'WASD: TENTACLES GRAB ANY SURFACE  SPACE LUNGE  ARMS EAT HUMANS  HOLD+RELEASE: 3 BONE NEEDLES',
  'WASD: GIANT LEGS CRAWL ANY SURFACE  ARMS EAT HUMANS  HOLD+RELEASE CLICK: BODY RAM'
 ];
 const HT={soldier:{w:6,h:16,hp:5,bones:3,m:1.3},sci:{w:6,h:16,hp:2,bones:2,m:1},guard:{w:6,h:16,hp:4,bones:3,m:1.2},heavy:{w:8,h:18,hp:10,bones:6,m:2.5}};
@@ -630,7 +686,8 @@ function updMawLegs(dt){
   const beh=P.form===6,cx=P.x,cy=P.y-P.h/2,R=Math.max(P.w,P.h)/2+(beh?70:30);
   if(!P.mawL){P.mawL=[];for(let k=0;k<8;k++)P.mawL.push(mkLimb(cx,cy));}
   for(let k=0;k<8;k++){const L=P.mawL[k],a=k/8*6.283+.2;let dx=Math.cos(a)*(beh?1.6:1)+P.vx/120,dy=Math.sin(a)+P.vy/120;const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
-    const hit=P.detachT>0?null:cast(cx,cy,dx,dy,R);
+    let hit=null;if(P.detachT<=0){if(!beh)hit=cast(cx,cy,dx,dy,R);
+      else for(const o of [0,.35,-.35,.7,-.7,1.05,-1.05]){const ca=Math.cos(o),sa=Math.sin(o),ex=dx*ca-dy*sa,ey=dx*sa+dy*ca;hit=cast(cx,cy,ex,ey,R*1.3);if(hit){const tk=P.mawL.some((M2,j)=>j!==k&&M2.ok&&Math.hypot(M2.x-hit.x,M2.y-hit.y)<14);if(!tk)break;hit=null;}}}
     if(hit){const far=Math.hypot(L.x-cx,L.y-cy)>R+12,nb=P.mawL[(k+7)%8],nb2=P.mawL[(k+1)%8];
       if(!L.ok||far){L.fx=L.x;L.fy=L.y;L.t=0;}
       L.ok=true;stepL(L,hit.x,hit.y,dt,beh?58:22,beh?.14:.08,beh?16:6,-dx,-dy,nb.t>=1||nb2.t>=1);}
@@ -688,7 +745,7 @@ function drawLevelUp(){
 // ================= tanks (surface only, chapter 2) =================
 let TK=[],SHL=[];
 const TDMG=[3,4,6,8,11,14,17];
-function spawnTanks(){TK=[];SHL=[];MCH=[];mechT=8;if(CH!==2)return;
+function spawnTanks(){TK=[];SHL=[];MCH=[];mechT=8;NDL=[];if(CH!==2)return;
   for(const cx of [SX(60),SX(140),SX(262),SX(360),SX(432)])TK.push({x:cx*TS,y:GROUND*TS,x0:(cx-18)*TS,x1:(cx+18)*TS,dir:Math.random()<.5?-1:1,hp:45,mhp:45,cd:rnd(1,3),ch:0,ang:-2.4,flash:0,inv:0,dead:false,tread:0,recoil:0});}
 function tankBoom(x,y){
   for(let i=0;i<30;i++){const a=rnd(6.28),s=rnd(60,230);part(x,y-4,Math.cos(a)*s,Math.sin(a)*s-70,rnd(.3,.8),pick(['#ffd23b','#ff7a1a','#ffffff','#ff3b1a']),Math.random()<.5?2:3,300);}
@@ -744,29 +801,73 @@ function updMechs(dt){
         part(m.x-m.face*4,m.y-30,-m.face*rnd(40,80),-rnd(60,120),.6,'#ffd23b',1,600);}
       if(m.fire<=0){m.cd=1.6;m.spin=0;}}
   }
-  MCH=MCH.filter(m=>!m.dead||m.deadT<20);
+  MCH=MCH.filter(m=>!m.dead||m.deadT<40);
 }
 function drawMech(m){
   const x=m.x,y=m.y,f=m.face;
-  if(m.dead){rect(x-14,y-10,28,10,'#1a1a1e');rect(x-12,y-22,22,12,'#24242a');line(x,y-16,x+f*16,y-26,3,'#141418');return;}
+  if(m.dead){ // ---- wreck: slumped torso, snapped legs, smashed cockpit, minigun torn off, fires and sparks ----
+    const t=m.deadT,bf=f;
+    rect(x-22,y-1,44,2,'#141016'); // scorch
+    for(let i=0;i<10;i++){const sx=x-20+((i*37)%40);rect(sx,y-1,2,1,'#2a1a10');}
+    // snapped legs
+    line(x-8,y-10,x-16,y-1,5,OUT);line(x-8,y-10,x-16,y-1,3,'#2e323a');rect(x-20,y-3,10,3,'#22252c');
+    line(x+6,y-12,x+14,y-4,5,OUT);line(x+6,y-12,x+14,y-4,3,'#3a3e48');line(x+14,y-4,x+20,y-1,3,'#2a2e36');rect(x+5,y-14,4,4,'#5a5040');
+    // slumped torso (tilted)
+    ctx.save();ctx.translate(Math.round(x+OX),Math.round(y-16+OY));ctx.rotate(bf*.35);
+    const R=(a,b,c,d,col)=>{ctx.fillStyle=col;ctx.fillRect(a,b,c,d);};
+    R(-15,-12,30,22,OUT);R(-14,-11,28,20,'#3a3e48');R(-14,-11,28,2,'#4e5260');R(-14,3,28,3,'#2a2a26');
+    for(let k=0;k<6;k++)R(-14+k*4.6,3,3,2,k%2?'#141410':'#6a5a1a');
+    R(bf*2-6,-8,12,8,OUT);R(bf*2-5,-7,10,6,'#14242a'); // cockpit, glass gone
+    R(bf*2-4,-6,2,1,'#5ab8d8');R(bf*2+2,-4,1,2,'#5ab8d8');R(bf*2-1,-3,3,1,'#3a8aa8'); // glass shards
+    R(-10,-6,4,3,'#1a1a1e');R(6,0,5,3,'#1a1a1e'); // holes
+    R(-bf*12-2,-17,4,6,'#2a2e36');R(-bf*12-3,-18,6,2,'#1a1a1e'); // bent stack
+    ctx.restore();
+    // torn-off minigun on the ground
+    const gx=x+bf*24,gy=y-3;rect(gx-6,gy-4,9,6,OUT);rect(gx-5,gy-3,7,4,'#3a3e48');for(let b=0;b<3;b++)line(gx+bf*2,gy-2+b,gx+bf*14,gy-1+b*1.4,1,b%2?'#8a8e98':'#5a5e68');
+    // cables hanging out
+    line(x+bf*10,y-22,x+bf*16,y-12,1,'#c83a2a');line(x+bf*9,y-21,x+bf*13,y-10,1,'#3a8ad8');
+    // fire + sparks for a while
+    if(t<14){const fl=Math.floor(time*12);for(let i=0;i<3;i++){const fx=x-6+i*6,h=4+((fl+i*3)%4);rect(fx-1,y-26-h,3,h,i%2?'#ff7a1a':'#ffb02a');rect(fx,y-26-h-2,1,2,'#ffe08a');}
+      if(Math.random()<.08){sparks(x+bf*10,y-22,4,['#ffd23b','#ffffff']);}}
+    return;}
   const C=c=>m.flash>0?'#ffffff':c,s1=Math.sin(m.ph),s2=Math.sin(m.ph+Math.PI);
-  for(const [side,sw] of [[-1,s1],[1,s2]]){const hx=x+side*6,hy=y-22,fx=x+side*6+sw*6,fy=y-Math.max(0,sw)*3,kx=(hx+fx)/2-f*5,ky=y-12;
-    line(hx,hy,kx,ky,6,OUT);line(kx,ky,fx,fy,6,OUT);line(hx,hy,kx,ky,4,C(side<0?'#3e4450':'#4e5664'));line(kx,ky,fx,fy,4,C(side<0?'#3e4450':'#4e5664'));
-    rect(kx-2,ky-2,5,5,OUT);rect(kx-1,ky-1,3,3,C('#7a8494'));rect(fx-6,fy-3,12,4,OUT);rect(fx-5,fy-2,10,2,C('#2a2e36'));}
-  rect(x-14,y-46,28,24,OUT);rect(x-13,y-45,26,22,C('#5a6070'));rect(x-13,y-45,26,2,C('#7a8494'));
-  for(let k=0;k<6;k++)rect(x-13+k*4.5,y-26,3,2,k%2?'#1a1a14':'#d8b020');
-  rect(x+f*2-5,y-42,10,7,OUT);rect(x+f*2-4,y-41,8,5,'#3ab8d8');rect(x+f*2-2,y-40,3,3,'#f0c8a0');rect(x+f*2-2,y-41,3,1,'#3a3e48');
-  rect(x-f*10-1,y-44,3,3,Math.floor(time*4)%2||m.spin>0?'#ff2a2a':'#6a1010');
-  rect(x-f*12-2,y-50,4,6,C('#3e4450'));
-  if(Math.random()<.2)part(x-f*12,y-52,rnd(-5,5),-rnd(15,30),rnd(.8,1.4),pick(['#2a2630','#3a3440']),2,-6);
-  const gx=x+f*10,gy=y-34,ca=Math.cos(m.ang),sa=Math.sin(m.ang),L=22;
-  rect(gx-5,gy-5,10,10,OUT);rect(gx-4,gy-4,8,8,C('#4e5664'));
-  line(gx,gy,gx+ca*10,gy+sa*10,8,OUT);line(gx,gy,gx+ca*10,gy+sa*10,6,C('#3a3e48'));
-  for(let b=0;b<3;b++){const o=Math.sin(m.bar+b*2.09)*2.2,px=-sa*o,py=ca*o;line(gx+ca*8+px,gy+sa*8+py,gx+ca*L+px,gy+sa*L+py,1,C(o>0?'#c8ccd4':'#6a7080'));}
-  rect(gx+ca*L-2,gy+sa*L-2,4,4,C('#2a2e36'));
-  if(m.fire>0&&Math.random()<.6){rect(gx+ca*(L+3)-2,gy+sa*(L+3)-2,5,5,'#ffd23b');rect(gx+ca*(L+3)-1,gy+sa*(L+3)-1,3,3,'#ffffff');}
-  if(m.spin>0&&m.fire<=0){ctx.globalAlpha=.25+.5*m.spin;for(let i=24;i<140;i+=3){const px=gx+ca*i,py=gy+sa*i;if(solidPx(px,py))break;rect(px,py,1,1,'#ff2a2a');}ctx.globalAlpha=1;}
-  if(m.hp<m.mhp){rect(x-16,y-56,32,3,'#2a1018');rect(x-16,y-56,Math.round(32*m.hp/m.mhp),3,'#e8344a');}
+  const D='#2e323a',M1='#4a505c',M2='#5e6674',HI='#8a94a4';
+  // back leg first, front leg last (reverse-jointed with pistons and clawed feet)
+  for(const [side,sw] of [[-f,f>0?s2:s1],[f,f>0?s1:s2]]){const back=side===-f,hx=x+side*6,hy=y-22,fx=x+side*6+sw*7,fy=y-Math.max(0,sw)*3,kx=(hx+fx)/2-f*6,ky=y-12;
+    const c1=back?'#363a44':M1,c2=back?'#2a2e36':M2;
+    line(hx,hy,kx,ky,7,OUT);line(kx,ky,fx,fy-2,6,OUT);line(hx,hy,kx,ky,5,C(c1));line(kx,ky,fx,fy-2,4,C(c2));
+    line(hx+f*2,hy+2,fx+f*1,fy-6,1,C(back?'#5a5e68':'#a8b0bc')); // piston rod
+    rect(kx-3,ky-3,6,6,OUT);rect(kx-2,ky-2,4,4,C(back?'#4a4e58':HI));rect(kx-1,ky-1,2,2,C(D));
+    rect(fx-7,fy-4,14,4,OUT);rect(fx-6,fy-3,12,2,C(D));rect(fx-6,fy-3,12,1,C(back?'#3a3e48':'#6a7280'));rect(fx+f*6,fy-2,2,2,C(D));rect(fx-f*7,fy-2,2,2,C(D));}
+  // pelvis
+  rect(x-9,y-26,18,6,OUT);rect(x-8,y-25,16,4,C(D));rect(x-8,y-25,16,1,C(M1));
+  // back missile pod
+  rect(x-f*12-6,y-52,12,10,OUT);rect(x-f*12-5,y-51,10,8,C(M1));for(let i=0;i<2;i++)for(let j=0;j<2;j++){rect(x-f*12-4+i*5,y-50+j*4,3,3,OUT);rect(x-f*12-3+i*5,y-49+j*4,1,1,'#ff5a3a');}
+  // torso
+  rect(x-15,y-48,30,24,OUT);rect(x-14,y-47,28,22,C(M2));rect(x-14,y-47,28,2,C(HI));rect(x-14,y-28,28,3,C(M1));
+  for(let k=0;k<7;k++)rect(x-14+k*4,y-28,3,2,k%2?'#1a1a14':'#d8b020');
+  for(const rx of [-12,12])for(const ry of [-44,-31])rect(x+rx,y+ry,1,1,C('#2a2e36')); // rivets
+  line(x-14,y-38,x-8,y-38,1,C(M1));line(x+8,y-36,x+14,y-36,1,C(M1)); // panel lines
+  // vents glowing
+  for(let i=0;i<3;i++)rect(x-f*8-2,y-40+i*3,5,1,m.fire>0?'#ff7a1a':'#7a2a1a');
+  // cockpit with helmeted pilot
+  rect(x+f*3-6,y-45,12,9,OUT);rect(x+f*3-5,y-44,10,7,'#2a7a98');rect(x+f*3-5,y-44,10,2,'#5ad8f0');
+  rect(x+f*3-2,y-42,4,4,'#3a3e48');rect(x+f*3-1+f,y-41,2,2,'#f0c8a0');rect(x+f*3-2,y-42,4,1,'#c8a020');
+  // head sensor + antenna
+  rect(x-4,y-52,8,5,OUT);rect(x-3,y-51,6,3,C(M1));rect(x+f*1-1,y-50,3,1,Math.floor(time*4)%2||m.spin>0?'#ff2a2a':'#6a1010');
+  line(x-f*4,y-52,x-f*7,y-60,1,'#2a2e36');rect(x-f*7,y-61,1,1,Math.floor(time*3)%2?'#ffd23b':'#4a3a10');
+  if(Math.random()<.2)part(x-f*12,y-54,rnd(-5,5),-rnd(15,30),rnd(.8,1.4),pick(['#2a2630','#3a3440']),2,-6);
+  // shoulder armour + minigun arm
+  const gx=x+f*11,gy=y-36,ca=Math.cos(m.ang),sa=Math.sin(m.ang),L=24;
+  line(gx,gy,gx+ca*11,gy+sa*11,9,OUT);line(gx,gy,gx+ca*11,gy+sa*11,7,C('#3a3e48'));
+  rect(gx+ca*11-4,gy+sa*11-4,8,8,OUT);rect(gx+ca*11-3,gy+sa*11-3,6,6,C(M1)); // drum
+  for(let b=0;b<3;b++){const o=Math.sin(m.bar+b*2.09)*2.4,px=-sa*o,py=ca*o;line(gx+ca*12+px,gy+sa*12+py,gx+ca*L+px,gy+sa*L+py,1,C(o>0?'#d8dce4':'#6a7080'));}
+  rect(gx+ca*L-2,gy+sa*L-2,5,5,OUT);rect(gx+ca*L-1,gy+sa*L-1,3,3,C('#2a2e36'));
+  line(gx-f*2,gy+4,gx+ca*11,gy+sa*11+3,1,'#d8b020'); // ammo belt
+  rect(gx-6,gy-7,12,8,OUT);rect(gx-5,gy-6,10,6,C(HI));rect(gx-5,gy-1,10,1,C(M1));rect(gx-3,gy-5,1,1,C(D));rect(gx+2,gy-5,1,1,C(D));
+  if(m.fire>0&&Math.random()<.6){const mx2=gx+ca*(L+4),my2=gy+sa*(L+4);rect(mx2-3,my2-3,7,7,'#ff7a1a');rect(mx2-2,my2-2,5,5,'#ffd23b');rect(mx2-1,my2-1,3,3,'#ffffff');}
+  if(m.spin>0&&m.fire<=0){ctx.globalAlpha=.25+.5*m.spin;for(let i=26;i<150;i+=3){const px=gx+ca*i,py=gy+sa*i;if(solidPx(px,py))break;rect(px,py,1,1,'#ff2a2a');}ctx.globalAlpha=1;}
+  if(m.hp<m.mhp){rect(x-16,y-66,32,3,'#2a1018');rect(x-16,y-66,Math.round(32*m.hp/m.mhp),3,'#e8344a');}
 }
 function hitTank(t,d){
   if(t.dead||t.inv>0)return false;d=Math.max(1,Math.round(d*U.dmg*DEVDMG()));t.hp-=d;t.flash=.12;t.inv=.25;sparks(t.x,t.y-18,10,['#ffffff','#ffd23b','#9aaab8']);SFX.tink();addText(t.x,t.y-48,String(d),'#ffffff');
@@ -984,7 +1085,7 @@ function updPlayer(dt){
       if(pressed[' ']){P.vx+=(ax||P.aimx)*280;P.vy+=(ay||P.aimy)*280-40;P.detachT=.35;SFX.hop();}}
     else{P.vx+=ax*320*dt;P.vy+=F.grav*dt;P.vx*=Math.exp(-.5*dt);}
     if(Math.abs(P.vx)>10)P.face=P.vx>0?1:-1;
-    if(release&&!beh){const tg=nearestHumanTo(mx,my,50);if(tg&&!tg.tent&&Math.hypot(tg.x-pcx,tg.y-pcy)<150&&P.tents.length<2)addTent(tg);P.cd=.12;}
+    if(release&&!beh){fireNeedles(pcx,pcy,mx,my,c);P.cd=.35;}
     else if(release){const tgt=nearestHumanTo(mx,my,60);let dx=P.aimx,dy=P.aimy;
       if(tgt){const tx=tgt.x-pcx,ty=tgt.y-tgt.h/2-pcy,l=Math.hypot(tx,ty)||1;dx=tx/l;dy=ty/l;}
       const sp0=(250+330*c)*(1+(RNG()-1)*.6);P.vx=dx*sp0;P.vy=dy*sp0-40;P.detachT=.4;P.attached=false;P.pounceT=.85;P.ramC=c;P.ramCd=0;P.cd=.3;SFX.launch(c);shake(3);dust(P.x,P.y,14);}
@@ -1156,7 +1257,8 @@ function updFx(dt){
 // ================= update =================
 function update(dt){
   time+=dt;
-  if(pressed.m){muted=!muted;if(AMB)AMB.gain.value=muted?0:.035;}
+  if(pressed.m){muted=!muted;if(AMB)AMB.gain.value=muted?0:.035;mVol();}
+  if(pressed.b){musicOn=!musicOn;try{localStorage.setItem('ck_music',musicOn?'1':'0');}catch(e){}mVol();addText(P?P.x:0,P?P.y-60:0,musicOn?'MUSIC ON':'MUSIC OFF','#7ad8ff');}
   if(pressed.n||pressed.tab)showMap=!showMap;
   if(pressed.h)showHelp=!showHelp;
   if(state==='title'){if(SAVEC&&!SAVEC.fresh||SAVEC&&SAVEC.ch===2){const b=titleBtns();
@@ -1178,7 +1280,7 @@ function update(dt){
     P.bones=NEED(i-1);setForm(i-1);P.hp=maxHP();addText(P.x,P.y-P.h-8,F.name,'#7ad8ff');}
   if(hitstop>0){hitstop-=dt;shakeA=Math.max(0,shakeA-dt*10);if(pressed.q)shed();clearPressed();return;}
   playT+=dt;formT+=dt;
-  smokeFromHoles();updPlayer(dt);clearPressed();updHumans(dt);updTents(dt);updTanks(dt);updMechs(dt);
+  smokeFromHoles();updPlayer(dt);clearPressed();updHumans(dt);updTents(dt);updTanks(dt);updMechs(dt);updNeedles(dt);
   updTurrets(dt);
   if(state==='play'&&P.x>SX(439)*TS&&P.y>SY(22)*TS&&P.y<SY(41)*TS){startCut();return;}
 playerVsHumans();updBullets(dt);updBones(dt);updFx(dt);
@@ -1368,22 +1470,46 @@ function drawPlayerI(){
   P.x-=jx;ctx.globalAlpha=1;
 }
 
+
+// ---------- Bone Maw needles: hold + release shoots three bone spikes ----------
+let NDL=[];
+function fireNeedles(x,y,tx,ty,c){const a0=Math.atan2(ty-y,tx-x),sp=380+260*c,dmg=5+Math.round(7*c);
+  for(const o of [-.16,0,.16]){const a=a0+o;NDL.push({x:x+Math.cos(a)*14,y:y+Math.sin(a)*14,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,a,life:1.2,dmg,stuck:false});}
+  SFX.launch(c);shake(2);for(let i=0;i<6;i++)part(x,y,rnd(-60,60),rnd(-60,60),.3,BW,1);}
+function needleHit(n){
+  for(const h of HU){if(h.dead)continue;if(n.x>h.x-h.w/2-2&&n.x<h.x+h.w/2+2&&n.y>h.y-h.h-2&&n.y<h.y+2){hitHuman(h,n.dmg,n.vx*.25,-60,{steal:true,from:n.x-n.vx});return true;}}
+  for(const t of TU){if(!t.dead&&Math.hypot(t.x-n.x,t.y-n.y)<8){hitTurret(t,n.dmg);return true;}}
+  for(const t of TK){if(!t.dead&&Math.abs(t.x-n.x)<28&&n.y>t.y-40&&n.y<t.y+2){t.inv=0;hitTank(t,n.dmg);return true;}}
+  for(const m of MCH){if(!m.dead&&Math.abs(m.x-n.x)<15&&n.y>m.y-50&&n.y<m.y+2){m.inv=0;hitMech(m,n.dmg);return true;}}
+  return false;}
+function updNeedles(dt){
+  for(const n of NDL){n.life-=dt;if(n.stuck)continue;
+    for(let k=0;k<3;k++){n.x+=n.vx*dt/3;n.y+=n.vy*dt/3;
+      if(solidPx(n.x,n.y)){n.stuck=true;n.life=Math.min(n.life,1.2);sparks(n.x,n.y,3,[BW,'#ffffff']);SFX.tink();break;}
+      if(needleHit(n)){n.life=0;sparks(n.x,n.y,5,['#ff2a2a',BW]);break;}}
+    if(Math.random()<.4)part(n.x,n.y,0,0,.15,BS,1);}
+  NDL=NDL.filter(n=>n.life>0);}
+function drawNeedles(){for(const n of NDL){const ca=Math.cos(n.a),sa=Math.sin(n.a);if(n.stuck&&n.life<.4&&Math.floor(time*12)%2)continue;
+  line(n.x-ca*9,n.y-sa*9,n.x,n.y,3,OUT);line(n.x-ca*8,n.y-sa*8,n.x,n.y,1,BW);rect(n.x-ca*9-1,n.y-sa*9-1,3,3,BW);rect(n.x,n.y,1,1,'#ffffff');}}
 // ---------- Bone Behemoth: thick jointed spider legs + huge bone body ----------
 function boneSeg(ax,ay,bx,by,thick,k){const l=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/l,uy=(by-ay)/l,px=-uy,py=ux,n=8,r=Math.atan2(by-ay,bx-ax);
   for(let i=0;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;for(let w=-thick;w<=thick;w+=2)bpush(x+px*w,y+py*w,r+(w?.25*w:0),(i+k+w)%2===0);}}
 function behLegsPlanted(){return P.mawL?P.mawL.filter(L=>L.ok).length:0;}
-function behLift(){return P.form===6&&behLegsPlanted()>=2?12+Math.sin(time*2.4)*1.5:0;}
+function behNorm(){let nx=0,ny=0,c=0;const cx=P.x,cy=P.y-P.h/2;if(P.mawL)for(const L of P.mawL)if(L.ok){const dx=cx-L.x,dy=cy-L.y,l=Math.hypot(dx,dy)||1;nx+=dx/l;ny+=dy/l;c++;}
+  const l=Math.hypot(nx,ny);return c>=2&&l>.2?[nx/l,ny/l]:[0,-1];}
+function behOff(){if(P.form!==6||behLegsPlanted()<2)return [0,0];const n=behNorm(),k=12+Math.sin(time*2.4)*1.5;return [n[0]*k,n[1]*k];}
 function drawBehLegs(){
   if(!P.mawL)return;const cx=P.x,cy=P.y-P.h/2,sx=P.w/FORMS[6].w,sy=P.h/FORMS[6].h;
-  const lift0=behLift();
-  P.mawL.forEach((L,k)=>{const bcy=cy-lift0,dx=L.x-cx,dy=L.y-bcy,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
-    const hx=cx+ux*20*sx,hy=bcy+uy*12*sy,fx=L.x,fy=L.y,mx=(hx+fx)/2,seg=Math.hypot(fx-hx,fy-hy);
-    const up=Math.max(18,seg*.55)+Math.sin(time*4+k)*2,out=Math.sign(fx-hx)||1;
-    const kx=mx+out*seg*.08,ky=Math.min(hy,fy)-up;
+  const off=behOff(),N=behNorm(),bcx=cx+off[0],bcy=cy+off[1];
+  P.mawL.forEach((L,k)=>{const dx=L.x-bcx,dy=L.y-bcy,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+    const hx=bcx+ux*20*sx,hy=bcy+uy*12*sy,fx=L.x,fy=L.y,mx=(hx+fx)/2,my=(hy+fy)/2,seg=Math.hypot(fx-hx,fy-hy),lx=(fx-hx)/(seg||1),ly=(fy-hy)/(seg||1);
+    // knee bends out to the side of the leg that faces away from the gripped surfaces (up on floors, down on ceilings, out on walls)
+    let px=-ly,py=lx;const dt0=px*N[0]+py*N[1];if(Math.abs(dt0)<.3){const out=Math.sign(fx-bcx)||1;if(px*out<0){px=-px;py=-py;}}else if(dt0<0){px=-px;py=-py;}
+    const up=Math.max(16,seg*.5)+Math.sin(time*4+k)*2,kx=mx+px*up,ky=my+py*up;
     boneSeg(hx,hy,kx,ky,2,k);boneSeg(kx,ky,fx,fy,1,k+1);});
 }
 function shapeBehemoth(){
-  const cx=P.x,cy=P.y-P.h/2-behLift(),pul=1+Math.sin(time*2.4)*.04,sx=P.w/FORMS[6].w,sy=P.h/FORMS[6].h;
+  const bo=behOff(),cx=P.x+bo[0],cy=P.y-P.h/2+bo[1],pul=1+Math.sin(time*2.4)*.04,sx=P.w/FORMS[6].w,sy=P.h/FORMS[6].h;
   blob(cx,cy,30*pul*sx,21*pul*sy,90,true);
   blob(cx,cy+1,24*pul*sx,15*pul*sy,60,false);
   blob(cx,cy-6*sy,16*sx,9*sy,30,true);
@@ -1493,7 +1619,7 @@ function draw(){
   drawLampFix();drawAnimDecor();for(const v of VATS)drawVatObj(v);
   for(const b of BN){if(!b.pile&&b.age>37&&Math.floor(time*10)%2)continue;boneAt(b.x,b.y,b.rot,false);}
   if(P){if(state!=='cut'&&state!=='bomb')for(const h of HU)drawLaser(h);for(const h of HU)drawHuman(h);if(state==='cut'||state==='bomb')for(const m of MN)drawMinion(m);if(state!=='over')drawPlayer();
-    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawShells();
+    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawShells();drawNeedles();
     for(const b of BL){if(b.orb){rect(b.x-2,b.y-2,5,5,'#7a1a0a');rect(b.x-1,b.y-1,3,3,'#ff5a2a');rect(b.x,b.y,1,1,'#fff0a0');if(Math.random()<.5)part(b.x,b.y,rnd(-8,8),rnd(-8,8),.25,'#ff7a3a',1);continue;}const l=Math.hypot(b.vx,b.vy)||1;line(b.x,b.y,b.x-b.vx/l*4,b.y-b.vy/l*4,b.heavy&&b.dmg>=1?2:1,b.heavy&&b.dmg>=1?'#ff7a3a':'#ffe08a');}
     if(state==='play')drawAim();}
   for(const r of RG){const n=Math.max(14,r.r*2|0);ctx.fillStyle=r.life>r.ml/2?'#ffffff':'#ffd23b';for(let i=0;i<n;i++){const a=i/n*6.28;ctx.fillRect(Math.round(r.x+Math.cos(a)*r.r+OX),Math.round(r.y+Math.sin(a)*r.r*.55+OY),2,1);}}
@@ -1526,12 +1652,12 @@ function drawTitle(){
     b.forEach((r,i)=>{const hov=inR(r);ctx.fillStyle=OUT;ctx.fillRect(r.x-1,r.y-1,r.w+2,r.h+2);ctx.fillStyle=hov?'#8a1424':i?'#2a0810':'#4a0a14';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.fillStyle=hov||(pul&&!i)?'#c8a040':'#8a6a2a';ctx.fillRect(r.x,r.y,r.w,1);ctx.fillRect(r.x,r.y+r.h-1,r.w,1);
       txt(i?'NEW GAME':'CONTINUE',W/2,r.y+(i?4:4),hov?'#ffffff':i?'#c8b890':'#ffd23b',i?1:2,'center');});
     const S=SAVEC;txt(S.fresh?'START OF CHAPTER 2':'CHAPTER '+S.ch+'  '+FORMS[S.form||0].name.toUpperCase()+'  LV '+(S.lv||1),W/2,b[0].y-9,'#8a82a0',1,'center');
-    txt('M MUTE',W-6,H-9,'#6a6280',1,'right');txt('0 CODES',6,H-9,'#6a6280');return;}
+    txt('M MUTE  B MUSIC',W-6,H-9,'#6a6280',1,'right');txt('0 CODES',6,H-9,'#6a6280');return;}
   const bx=W/2-30,by=H-50,hov=mouse.x>bx&&mouse.x<bx+60&&mouse.y>by&&mouse.y<by+18,pul=Math.floor(time*2)%2===0;
   ctx.fillStyle=OUT;ctx.fillRect(bx-1,by-1,62,20);ctx.fillStyle=hov?'#8a1424':'#4a0a14';ctx.fillRect(bx,by,60,18);ctx.fillStyle=hov||pul?'#c8a040':'#8a6a2a';ctx.fillRect(bx,by,60,1);ctx.fillRect(bx,by+17,60,1);
   txt('PLAY',W/2,by+4,hov?'#ffffff':'#ffd23b',2,'center');
   txt('CLICK OR PRESS SPACE',W/2,by+22,'#8a82a0',1,'center');
-  txt('M MUTE',W-6,H-9,'#6a6280',1,'right');txt('0 CODES',6,H-9,'#6a6280');
+  txt('M MUTE  B MUSIC',W-6,H-9,'#6a6280',1,'right');txt('0 CODES',6,H-9,'#6a6280');
 }
 // ================= decor, waypoints, throne =================
 const THRONE={x:SX(450)*TS,y:SY(37)*TS};
