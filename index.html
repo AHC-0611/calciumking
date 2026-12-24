@@ -1086,12 +1086,13 @@ function buildCity(){
     if(park)makePark(x,gap,R);else{CITY.lamps.push(x+Math.floor(gap/2));if(R()<.5)SPAWNS3.push(['sci',x+2,GROUND,'citizen']);}
     x+=gap;}
   // the final stretch: open plaza, army barricade, then CITY HALL
-  const plaza=x;makePark(plaza,Math.max(10,600-plaza),R,true);x=600;
-  for(const bx of [604,616,628])for(let k=0;k<3;k++){cset(bx+k,GROUND-1,1,10);if(k===1)cset(bx+k,GROUND-2,1,10);}
-  for(const sx of [606,610,614,620,624,630])SPAWNS3.push(['soldier',sx,GROUND]);
-  SPAWNS3.push(['heavy',612,GROUND],['heavy',626,GROUND]);
-  const hx=640,hw=38,hf=6;makeBuilding(hx,hw,hf,'CITY HALL',R,true);
-  const top=GROUND-hf*6,cxh=hx+Math.floor(hw/2);
+  const plaza=x;makePark(plaza,Math.max(10,596-plaza),R,true);x=596;
+  for(const bx of [598,608,618])for(let k=0;k<3;k++){cset(bx+k,GROUND-1,1,10);if(k===1)cset(bx+k,GROUND-2,1,10);}
+  for(const sx of [600,604,612,615,622,625])SPAWNS3.push(['soldier',sx,GROUND]);
+  SPAWNS3.push(['heavy',606,GROUND],['heavy',620,GROUND]);
+  const hx=628,hw=40,hf=6;makeBuilding(hx,hw,hf,'CITY HALL',R,true,{officeH:13,gapW:10});
+  const top=GROUND-(hf-1)*6-13;for(let y=top+3;y<top+11;y+=4){cset(hx,y,3,8);cset(hx+hw-1,y,3,8);}
+  const cxh=hx+Math.floor(hw/2);
   for(let dx=-12;dx<=12;dx++){const hh=Math.round(Math.sqrt(144-dx*dx)*.7);for(let y=top-hh;y<top;y++){cset(cxh+dx,y,2,8);}}
   CITY.hall={x:hx,w:hw,top,goalY:GROUND-(hf-1)*6,domeTop:top-8};
   // street people between blocks
@@ -1112,14 +1113,14 @@ function pick2(R,a){return a[Math.floor(R()*a.length)];}
 const BKIND={APARTMENTS:{v:0,bg:'#2a1e22',bg2:'#2e2226'},OFFICES:{v:1,bg:'#1c2228',bg2:'#1f262c'},HOTEL:{v:2,bg:'#2a1a2a',bg2:'#2e1d2e'},POLICE:{v:1,bg:'#1a2030',bg2:'#1c2434'},
   TOWER:{v:3,bg:'#141c28',bg2:'#16202c'},'CITY HALL':{v:4,bg:'#2a2214',bg2:'#2e2617'},DINER:{v:2,bg:'#2a2418',bg2:'#2e271b'},PIZZA:{v:0,bg:'#2a2418',bg2:'#2e271b'},
   ARCADE:{v:3,bg:'#1a1430',bg2:'#1d1634'},BANK:{v:4,bg:'#22261c',bg2:'#252a1f'},CINEMA:{v:0,bg:'#2a1418',bg2:'#2e161b'},MARKET:{v:2,bg:'#20261a',bg2:'#23291d'}};
-function makeBuilding(x,w,floors,kind,R,hall){
-  const top=GROUND-floors*6,bi=CITY.blds.length;
+function makeBuilding(x,w,floors,kind,R,hall,o={}){
+  const top=GROUND-(o.officeH?(floors-1)*6+o.officeH:floors*6),bi=CITY.blds.length,gw=o.gapW||4;
   for(let k=0;k<w;k++)CITY.col[x+k]=bi;
   for(let y=top;y<GROUND;y++)for(let k=0;k<w;k++){const wall=k===0||k===w-1||y===top;cset(x+k,y,wall?2:0,8);}
   // floors with a stairwell gap on alternating sides
   const gaps=[];
-  for(let f=1;f<floors;f++){const r=GROUND-f*6,left=f%2===1,g0=left?x+1:x+w-5;gaps.push([f,g0]);
-    for(let k=1;k<w-1;k++){const tx=x+k;cset(tx,r,(tx>=g0&&tx<g0+4)?0:5,8);}}
+  for(let f=1;f<floors;f++){const r=GROUND-f*6,left=f%2===1,g0=left?x+1:x+w-1-gw;gaps.push([f,g0,gw]);
+    for(let k=1;k<w-1;k++){const tx=x+k;cset(tx,r,(tx>=g0&&tx<g0+gw)?0:5,8);}}
   // ground floor doors both sides
   for(let y=GROUND-4;y<GROUND;y++){cset(x,y,0,8);cset(x+w-1,y,0,8);}
   // windows on the side walls of upper floors
@@ -1158,11 +1159,11 @@ function paintCityDecor(){
   const F=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   // ---- inside the buildings: stairs, door frames, furniture that fits the place ----
   for(const B of CITY.blds){const x0=(B.x+1)*TS,x1=(B.x+B.w-1)*TS;
-    for(const [f,g0] of B.gaps){const yTop=(GROUND-f*6)*TS,yBot=yTop+48,left=g0===B.x+1,sx=left?(g0+4)*TS:(g0)*TS;
+    for(const [f,g0,gw0] of B.gaps){const gw=gw0||4,yTop=(GROUND-f*6)*TS,yBot=yTop+48,left=g0===B.x+1,sx=left?(g0+gw)*TS:(g0)*TS;
       for(let s=0;s<8;s++){const stx=left?sx+s*4:sx-4-s*4,sty=yTop+2+s*6;F(stx,sty,4,2,'#6a5a48');F(stx,sty+2,4,1,'#3a2e24');}
       F(left?sx:sx-34,yTop+1,1,46,'#4a3a2e');}
     for(const dx of [B.x,B.x+B.w-1]){const px=dx*TS;F(px,(GROUND-5)*TS,8,2,'#3a2a20');F(px,(GROUND-5)*TS,8,1,'#6a5a44');}
-    for(let f=0;f<B.floors;f++){const fy=(GROUND-f*6)*TS,gp=B.gaps.find(q=>q[0]===f+1),avoid=gp?[gp[1]*TS-8,(gp[1]+4)*TS+40]:[-1,-1];
+    for(let f=0;f<B.floors;f++){const fy=(GROUND-f*6)*TS,gp=B.gaps.find(q=>q[0]===f+1),avoid=gp?[gp[1]*TS-8,(gp[1]+(gp[2]||4))*TS+40]:[-1,-1];
       const slots=[];for(let px=x0+12;px<x1-24;px+=26)if(!(px+16>avoid[0]&&px<avoid[1]))slots.push(px);
       const kind=B.kind;
       for(const px of slots){const r=R();
@@ -1183,7 +1184,7 @@ function paintCityDecor(){
         else if(kind==='HOTEL'&&f===0){F(px,fy-10,22,10,'#6a3a2a');F(px,fy-10,22,1,'#c8a040');F(px+8,fy-14,6,4,'#c8a040');}
       }}
     // the Mayor's office: gold carpet, big desk and flags
-    if(B.hall){const fy=(B.top+6)*TS,ox=(B.x+B.w/2)*TS;F(x0,fy-1,x1-x0,1,'#ffd870');for(let px=x0+4;px<x1-4;px+=6)F(px,fy-1,3,1,'#c8a040');
+    if(B.hall){const fy=(GROUND-(B.floors-1)*6)*TS,ox=(B.x+B.w/2)*TS;F(x0,fy-1,x1-x0,1,'#ffd870');for(let px=x0+4;px<x1-4;px+=6)F(px,fy-1,3,1,'#c8a040');
       F(ox-18,fy-10,36,10,'#6a3a1a');F(ox-18,fy-10,36,2,'#c8a040');F(ox-4,fy-20,8,10,'#2a1a10');F(ox-3,fy-24,6,5,'#e0b090');
       for(const s of [-1,1]){F(ox+s*30,fy-34,1,34,'#c8c8d0');F(ox+s*30+(s>0?1:-9),fy-34,8,6,'#3a6ad8');}}
   }
@@ -1205,7 +1206,7 @@ function paintCityDecor(){
   for(const tx of CITY.lamps){const x=tx*TS+4,y=GROUND*TS;if(!air(x,y-4))continue;F(x,y-30,2,30,'#3a3a44');F(x-4,y-30,8,2,'#3a3a44');F(x-4,y-28,3,1,'#ffe8a0');}
   const H=CITY.hall;if(H){const cx=(H.x+H.w/2)*TS;F(cx,(H.domeTop-14)*TS,1,14*TS,'#c8c8d0');F(cx+1,(H.domeTop-14)*TS,12,8,'#3a6ad8');F(cx+1,(H.domeTop-14)*TS+3,12,1,'#ffffff');
     for(let k=0;k<6;k++){F((H.x+3+k*6)*TS,(GROUND-5)*TS,4,5*TS,'#d8d0c0');F((H.x+3+k*6)*TS-1,(GROUND-5)*TS,6,2,'#ffffff');}
-    txtG(g,"MAYOR'S OFFICE",(H.x+H.w/2)*TS-27,(H.goalY-5)*TS+2,'#ffd870');
+    txtG(g,"MAYOR'S OFFICE",(H.x+H.w/2)*TS-27,(H.goalY-10)*TS+2,'#ffd870');
     F((H.x+H.w/2)*TS-38,(H.top+1)*TS,76,10,'#0a0610');F((H.x+H.w/2)*TS-38,(H.top+1)*TS,76,1,'#c8a040');txtG(g,'CITY HALL',(H.x+H.w/2)*TS-17,(H.top+1)*TS+3,'#ffd870');}
 }
 function rebuildCity(){buildCity();WG.clearRect(0,0,WW,WH);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)drawTile(WG,x,y);paintCitySky();paintCityDecor();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)miniPx(x,y);}
@@ -1222,7 +1223,7 @@ function drawCh3Objective(){const R2=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(
     if(sx>10&&sx<W-10&&sy>20&&sy<H_-10){const ax=sx,ay=sy-22-b;R2(ax-1,ay-10,3,10,'#ffd870');for(let k=0;k<5;k++)R2(ax-(4-k),ay+k,1+(4-k)*2,1,'#ffd870');txt('HERE',ax,ay-18,'#ffd870',1,'center');}
     else{const ex=clamp(sx,14,W-14),ey=clamp(sy,24,H_-24),a=Math.atan2(sy-H_/2,sx-W/2),ca=Math.cos(a),sa=Math.sin(a);
       for(let i=0;i<10;i++)R2(ex-ca*i,ey-sa*i,2,2,'#ffd870');for(let k=0;k<5;k++){R2(ex-ca*k+sa*k,ey-sa*k-ca*k,2,2,'#ffd870');R2(ex-ca*k-sa*k,ey-sa*k+ca*k,2,2,'#ffd870');}}}
-  if(inHall){const B=CITY.blds.find(b=>b.hall);if(B)for(const [f,g0] of B.gaps){const px=(g0+2)*TS+OX,py=(GROUND-f*6)*TS+OY-4-Math.abs(Math.sin(time*4+f))*3;if(px>0&&px<W&&py>0&&py<H_){R2(px-1,py-6,2,6,'#ffd870');for(let k=0;k<3;k++)R2(px-k-1,py-6+k,2+k*2,1,'#ffd870');}}}
+  if(inHall){const B=CITY.blds.find(b=>b.hall);if(B)for(const [f,g0,gw0] of B.gaps){const px=(g0+(gw0||4)/2)*TS+OX,py=(GROUND-f*6)*TS+OY-4-Math.abs(Math.sin(time*4+f))*3;if(px>0&&px<W&&py>0&&py<H_){R2(px-1,py-6,2,6,'#ffd870');for(let k=0;k<3;k++)R2(px-k-1,py-6+k,2+k*2,1,'#ffd870');}}}
 }
 const H_=216;
 
@@ -1277,23 +1278,43 @@ function startCh3(){
 function setupCh3Player(){P.hidden=false;P.x=22*TS;P.y=26*TS;P.bones=NEED(2);setForm(2);P.hp=maxHP();state='play';C3T=0;cam.x=clamp(P.x-W/2,0,WW-W);cam.y=clamp(P.y-30-H/2,0,WH-H+110);HELI=[];heliT=12;}
 function drawCh3Card(dt){if(CH!==3||state!=='play')return;C3T+=dt;if(C3T>6)return;const a=Math.min(1,C3T/.5,(6-C3T)/.8);ctx.globalAlpha=a;
   panel(W/2-110,74,220,40);txt('CHAPTER 3: THE BONE MARCH',W/2,80,'#ffd23b',1,'center');txt('TAKE THE CITY',W/2,92,BW,2,'center');txt('REACH THE MAYOR\'S OFFICE IN CITY HALL',W/2,106,'#8a82a0',1,'center');ctx.globalAlpha=1;}
-function checkCh3End(){const Hh=CITY.hall;if(CH!==3||!Hh||state!=='play')return;if(P.x>(Hh.x+1)*TS&&P.x<(Hh.x+Hh.w-1)*TS&&P.y<=Hh.goalY*TS+2&&P.y>(Hh.top)*TS)startCh3End();}
+function checkCh3End(){const Hh=CITY.hall;if(CH!==3||!Hh||state!=='play')return;if(P.x>(Hh.x+1)*TS&&P.x<(Hh.x+Hh.w-1)*TS&&P.y-Math.min(P.h,20)/2<=Hh.goalY*TS+2&&P.y>(Hh.top)*TS)startCh3End();}
 let C3E=null;
-function startCh3End(){state='ch3end';cutT=0;C3E={};MN=[];BL=[];writeSave(null);P.charging=false;P.vx=0;P.vy=0;P.punch=null;
+function startCh3End(){state='ch3end';cutT=0;MCH=[];HELI=[];C3E={fires:[],boomT:0,spawnT:0,phase:0,hailN:0};MN=[];BL=[];writeSave(null);P.charging=false;P.vx=0;P.vy=0;P.punch=null;
   const Hh=CITY.hall,cx=(Hh.x+Hh.w/2)*TS;let ty=Hh.top-1;while(ty>2&&tile(Math.floor(cx/TS),ty)!==0)ty--;P.x=cx;P.y=(ty+1)*TS;P.face=-1;P.trail=null;P.bb=null;
-  for(let k=0;k<30;k++)addMinion((Hh.x-66-k*2)*TS,GROUND*TS-4,'hunt');SFX.levelup();}
+  for(let k=0;k<24;k++)addMinion((Hh.x-66-k*2)*TS,GROUND*TS-4,'hunt');SFX.levelup();}
+function c3Fire(x,y){C3E.fires.push({x,y,s:rnd(.8,1.4)});}
+function c3Boom(x,y){for(let i=0;i<26;i++){const a=rnd(6.28),s=rnd(50,220);part(x,y,Math.cos(a)*s,Math.sin(a)*s-60,rnd(.3,.8),pick(['#ffd23b','#ff7a1a','#ffffff','#ff3b1a']),Math.random()<.5?2:3,300);}
+  for(let i=0;i<10;i++)part(x+rnd(-12,12),y-rnd(0,14),rnd(-20,20),-rnd(20,50),rnd(1.4,2.4),pick(['#3a3440','#4a4450']),3,-8);RG.push({x,y,r:4,max:40,life:.3,ml:.3});shake(5);SFX.boom();
+  const tx=Math.floor(x/TS),ty=Math.floor(y/TS);for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){const xx=tx+k,yy=ty+j;if(xx<0||yy<0||xx>=MW||yy>=MH)continue;if(tile(xx,yy)===3){grid[idx(xx,yy)]=0;drawTile(WG,xx,yy);}}
+  c3Fire(x,y);}
 function updCh3End(dt){cutT+=dt;updFx(dt);if(shakeA>0)shakeA=Math.max(0,shakeA-dt*20);
-  const Hh=CITY.hall,k=1-Math.exp(-2*dt),st=cutT>3.8,tx=st?(Hh.x-50)*TS:P.x-60,ty=st?(GROUND-8)*TS:P.y-30;cam.x+=(clamp(tx-W/2,0,WW-W)-cam.x)*k;cam.y+=(clamp(ty-H/2,0,WH-H)-cam.y)*k;
-  for(const m of MN)if(m.mode==='hunt'&&!m.h2&&m.onGround&&Math.random()<dt*2){m.vx=110;}
+  const Hh=CITY.hall,hallX=(Hh.x+Hh.w/2)*TS,farX=250*TS,k=1-Math.exp(-3*dt);let tx,ty;
+  // 0-3.8 king on the dome | 3.8-10 rampage, camera sweeps west | 10-13 back to City Hall | 13+ the army hails the king
+  if(cutT<3.8){tx=P.x-60;ty=P.y-30;}
+  else if(cutT<10){const p=Math.min(1,(cutT-3.8)/5.4);tx=hallX-80*TS-(hallX-80*TS-farX)*(p*p*(3-2*p));ty=(GROUND-7)*TS;}
+  else{tx=(Hh.x-18)*TS;ty=(GROUND-7)*TS;}
+  cam.x+=(clamp(tx-W/2,0,WW-W)-cam.x)*k;cam.y+=(clamp(ty-H/2,0,WH-H)-cam.y)*k;
+  if(cutT>3.8&&cutT<10){C3E.spawnT-=dt;if(C3E.spawnT<=0){C3E.spawnT=.12;addMinion(cam.x+W+rnd(10,60),GROUND*TS-4,'hunt');addMinion(cam.x+rnd(0,W),GROUND*TS-4,'hunt');}
+    C3E.boomT-=dt;if(C3E.boomT<=0){C3E.boomT=rnd(.25,.5);const bx=cam.x+rnd(30,W-30),cands=CITY.blds.filter(b=>!b.hall&&(b.x+b.w)*TS>bx-40&&b.x*TS<bx+40);
+      if(cands.length){const b=pick(cands),fl=Math.floor(rnd(0,b.floors)),yy=(GROUND-fl*6-3)*TS,xx=pick([b.x,b.x+b.w-1])*TS+4;c3Boom(xx,yy);if(Math.random()<.5)c3Fire((b.x+1+Math.random()*(b.w-2))*TS,b.top*TS);}
+      else c3Boom(bx,GROUND*TS-4);}}
+  if(cutT>=10&&C3E.phase===0){C3E.phase=1;P.x=(Hh.x-4)*TS;P.y=GROUND*TS;P.face=-1;P.trail=null;P.bb=null;MCH=[];TK=[];SHL=[];HELI=[];MN=MN.filter(m=>m.x>(Hh.x-60)*TS);for(const m of MN){m.mode='hail';m.slot=(Hh.x-40+Math.random()*30)*TS;}}
+  if(C3E.phase===1&&cutT<14&&C3E.hailN<70){C3E.spawnT-=dt;while(C3E.spawnT<=0&&C3E.hailN<70){C3E.spawnT+=.05;C3E.hailN++;addMinion(cam.x-20-rnd(0,40),GROUND*TS-4,'hail',(Hh.x-40+((C3E.hailN*7)%31))*TS+rnd(-3,3));MN[MN.length-1].vx=140;}}
+  if(cutT>13.2){const b=Math.floor(cutT*1.5);if(b!==C3E.beat){C3E.beat=b;tone(110,108,.3,'sawtooth',.06);tone(165,163,.3,'square',.04);noise(.08,.12,400);for(const m of MN)if(m.mode==='hail'&&m.onGround&&Math.abs(m.x-m.slot)<8)m.vy=-110;}}
+  for(const m of MN)if(m.mode==='hunt'&&!m.h2&&m.onGround&&Math.random()<dt*2){m.vx=-110;}
+  for(const f of C3E.fires)if(Math.random()<.12)part(f.x+rnd(-4,4),f.y-6,rnd(-6,6),-rnd(15,35),rnd(1.2,2.4),pick(['#3a3440','#4a4450','#2a2630']),2,-6);
   updMinions(dt);updCutHumans(dt);
   if(cutT>1&&!C3E.b){C3E.b=true;for(let i=0;i<40;i++)part(P.x,P.y-20,rnd(-120,120),-rnd(40,200),.9,pick(['#ffd23b','#ffffff',BW]),2,300);}
-  if(cutT>7.6){const B=c3Btns();if(pressed.mouse){for(const b of B)if(btnHit(b)){b.a();break;}}else if(pressed.enter)B[0].a();}}
+  if(cutT>17.6){const B=c3Btns();if(pressed.mouse){for(const b of B)if(btnHit(b)){b.a();break;}}else if(pressed.enter)B[0].a();}}
 function c3Btns(){return[{t:'CHAPTER 1',x:W/2-100,a:()=>startGame(1)},{t:'CHAPTER 2',x:W/2,a:()=>startGame(2)},{t:'CHAPTER 3',x:W/2+100,a:()=>startGame(3)}];}
+function drawC3Fires(){if(!C3E)return;for(const f of C3E.fires){const fl=Math.floor(time*12+f.x);for(let i=0;i<4;i++){const h=(4+((fl+i*3)%5))*f.s;rect(f.x-6+i*4,f.y-h,3,h,i%2?'#ff7a1a':'#ffb02a');rect(f.x-5+i*4,f.y-h-2,1,2,'#ffe08a');}}}
 function drawCh3End(){const bar=Math.min(1,cutT)*26;ctx.fillStyle='#000';ctx.fillRect(0,0,W,bar);ctx.fillRect(0,H-bar,W,bar);
-  const cap=(a,b,s1,s2,col)=>{if(cutT>a&&cutT<b){ctx.globalAlpha=Math.min(1,(cutT-a)/.5,(b-cutT)/.4);txt(s1,W/2,32,col,3,'center');if(s2)txt(s2,W/2,54,BW,1,'center');ctx.globalAlpha=1;}};
-  cap(1,3.8,'THE CITY HAS FALLEN','','#ff6a6a');cap(4,6.8,'LONG LIVE THE CALCIUM KING','','#ffd23b');cap(7,99,'TO BE CONTINUED...','','#bfefff');
-  if(cutT>6.8){ctx.globalAlpha=Math.min(1,(cutT-6.8)/.8);const m=Math.floor(playT/60),sc=Math.floor(playT%60);txt('KILLS '+P.kills+'   BONES '+P.bones+'   TIME '+m+':'+(sc<10?'0':'')+sc,W/2,H-64,BW,1,'center');ctx.globalAlpha=1;}
-  if(cutT>7.2){const rdy=cutT>7.6;ctx.globalAlpha=Math.min(1,(cutT-7.2)/.5);
+  const cap=(a,b,s1,s2,col,sc=3)=>{if(cutT>a&&cutT<b){ctx.globalAlpha=Math.min(1,(cutT-a)/.5,(b-cutT)/.4);txt(s1,W/2,32,col,sc,'center');if(s2)txt(s2,W/2,54,BW,1,'center');ctx.globalAlpha=1;}};
+  cap(1,3.8,'THE CITY HAS FALLEN','','#ff6a6a');cap(4.2,9.6,'THE ARMY TEARS THROUGH THE STREETS','NOTHING HUMAN IS LEFT STANDING','#ff9a3b',2);
+  cap(10.2,13,'AND RETURNS TO ITS KING','','#bfefff',2);cap(13.2,16.4,'LONG LIVE THE CALCIUM KING','','#ffd23b');cap(16.6,99,'TO BE CONTINUED...','','#bfefff');
+  if(cutT>16.8){ctx.globalAlpha=Math.min(1,(cutT-16.8)/.8);const m=Math.floor(playT/60),sc=Math.floor(playT%60);txt('KILLS '+P.kills+'   BONES '+P.bones+'   TIME '+m+':'+(sc<10?'0':'')+sc,W/2,H-64,BW,1,'center');ctx.globalAlpha=1;}
+  if(cutT>17.2){const rdy=cutT>17.6;ctx.globalAlpha=Math.min(1,(cutT-17.2)/.5);
     for(const b of c3Btns()){const hov=rdy&&btnHit(b);ctx.fillStyle=OUT;ctx.fillRect(b.x-47,H-53,94,24);ctx.fillStyle=hov?'#8a1424':'#4a0a14';ctx.fillRect(b.x-46,H-52,92,22);ctx.fillStyle=hov?'#ffd23b':'#8a6a2a';ctx.fillRect(b.x-46,H-52,92,1);ctx.fillRect(b.x-46,H-31,92,1);txt(b.t,b.x,H-47,hov?'#ffffff':'#ffd23b',2,'center');}
     txt('THANKS FOR PLAYING  -  PICK A CHAPTER',W/2,H-24,'#8a82a0',1,'center');ctx.globalAlpha=1;}}
 // ================= CHAPTER 3 INTRO CUTSCENE (painted scenes) =================
@@ -2134,8 +2155,8 @@ function draw(){
   ctx.fillStyle='#07040a';ctx.fillRect(0,0,W,H);drawSkyBg(cx,cy);drawMoon();ctx.drawImage(WORLD,-cx,-cy);drawVaultPortal();
   if(CH!==3){drawLampFix();drawAnimDecor();for(const v of VATS)drawVatObj(v);}
   for(const b of BN){if(!b.pile&&b.age>37&&Math.floor(time*10)%2)continue;boneAt(b.x,b.y,b.rot,false);}
-  if(P){if(state!=='cut'&&state!=='bomb')for(const h of HU)drawLaser(h);for(const h of HU)drawHuman(h);if(state==='cut'||state==='bomb')for(const m of MN)drawMinion(m);if(state!=='over')drawPlayer();
-    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawGeneral();if(CH===3){drawCityBeacon();for(const h of HELI)drawHeli(h);}drawShells();drawNeedles();
+  if(P){if(state!=='cut'&&state!=='bomb')for(const h of HU)drawLaser(h);for(const h of HU)drawHuman(h);if(state==='cut'||state==='bomb'||state==='ch3end')for(const m of MN)drawMinion(m);if(state!=='over')drawPlayer();
+    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawGeneral();if(CH===3){drawCityBeacon();if(state==='ch3end')drawC3Fires();for(const h of HELI)drawHeli(h);}drawShells();drawNeedles();
     for(const b of BL){if(b.orb){rect(b.x-2,b.y-2,5,5,'#7a1a0a');rect(b.x-1,b.y-1,3,3,'#ff5a2a');rect(b.x,b.y,1,1,'#fff0a0');if(Math.random()<.5)part(b.x,b.y,rnd(-8,8),rnd(-8,8),.25,'#ff7a3a',1);continue;}const l=Math.hypot(b.vx,b.vy)||1;line(b.x,b.y,b.x-b.vx/l*4,b.y-b.vy/l*4,b.heavy&&b.dmg>=1?2:1,b.heavy&&b.dmg>=1?'#ff7a3a':'#ffe08a');}
     if(state==='play')drawAim();}
   for(const r of RG){const n=Math.max(14,r.r*2|0);ctx.fillStyle=r.life>r.ml/2?'#ffffff':'#ffd23b';for(let i=0;i<n;i++){const a=i/n*6.28;ctx.fillRect(Math.round(r.x+Math.cos(a)*r.r+OX),Math.round(r.y+Math.sin(a)*r.r*.55+OY),2,1);}}
@@ -2377,7 +2398,7 @@ function updMontage(dt){
   if(CS.c3){const b=Math.floor(cutT*1.5);if(cutT>12.8&&b!==CS.beat){CS.beat=b;tone(110,108,.3,'sawtooth',.06);tone(165,163,.3,'square',.04);noise(.08,.12,400);}}
   if(cutT>5.5){updMinions(dt);updCutHumans(dt);}
 }
-function drawMinion(m){const bob=m.arrived?0:0;skullAt(m.x,m.y-4+bob,m.face,1,m.arrived?0:Math.round(m.rot/(Math.PI/4))*(Math.PI/4));}
+function drawMinion(m){if(state==='ch3end'){if(m.kind===undefined)m.kind=Math.random()<.35?1:0;const ph=m.onGround&&Math.abs(m.vx)>10?time*14+m.x:0;if(m.kind)cSpider(m.x+OX,m.y+4+OY,ph);else cSkel(m.x+OX,m.y+4+OY,ph);return;}const bob=m.arrived?0:0;skullAt(m.x,m.y-4+bob,m.face,1,m.arrived?0:Math.round(m.rot/(Math.PI/4))*(Math.PI/4));}
 
 function drawPunchArm(pa){
   const dx=pa.fx-pa.sx,dy=pa.fy-pa.sy,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,a=Math.atan2(dy,dx);
