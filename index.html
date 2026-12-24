@@ -1071,74 +1071,161 @@ function cityRng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=
 function cset(x,y,c,r){if(x<0||y<0||x>=MW||y>=MH)return;const i=idx(x,y);grid[i]=c;bgr[i]=r;}
 function buildCity(){
   const R=cityRng(1337),ri=(a,b)=>a+Math.floor(R()*(b-a+1));
-  SPAWNS3=[];CITY={hall:null,blds:[],signs:[],lamps:[]};
+  SPAWNS3=[];CITY={hall:null,blds:[],signs:[],lamps:[],parks:[],col:new Int16Array(MW).fill(-1),heliN:0};
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=idx(x,y);if(y<GROUND){grid[i]=0;bgr[i]=5;}else{grid[i]=1;bgr[i]=y<=GROUND+1?10:6;}}
   // west mountain (start) and east edge mountain
   for(let x=0;x<=62;x++){const top=x<14?26:26+Math.round((x-14)*44/48);for(let y=top;y<GROUND;y++)cset(x,y,1,7);}
-  for(let x=MW-14;x<MW;x++){const top=8+Math.max(0,(x-(MW-14))*0)|0;for(let y=top;y<GROUND;y++)cset(x,y,1,7);}
+  for(let x=MW-14;x<MW;x++)for(let y=8;y<GROUND;y++)cset(x,y,1,7);
   for(let x=MW-22;x<MW-14;x++){const top=GROUND-Math.round((x-(MW-22))*7.5);for(let y=Math.max(8,top);y<GROUND;y++)cset(x,y,1,7);}
-  // sewer under the whole city
-  const S0=GROUND+9,S1=GROUND+14;
-  for(let x=58;x<MW-24;x++){for(let y=S0;y<=S1;y++)cset(x,y,0,9);cset(x,S1+1,1,9);cset(x,S0-1,1,9);}
-  // mountain-foot sewer entrance
-  for(let y=GROUND;y<S0;y++)for(let x=62;x<=64;x++)cset(x,y,0,9);
-  // buildings
-  const names=['HOTEL','PIZZA','BANK','APARTMENTS','DINER','OFFICES','ARCADE','NEWS','GYM','MARKET','CINEMA','TOWER'];
-  let x=70,n=0;
-  while(x<596){const gap=ri(4,7);
-    if(n%3===1){const mx=x+Math.floor(gap/2)-1;for(let y=GROUND;y<S0;y++)for(let k=0;k<3;k++)cset(mx+k,y,0,9);} // manhole
-    if(n%2===0)CITY.lamps.push(x+Math.floor(gap/2));
-    for(let k=0;k<gap;k++)SPAWNS3.push(...(R()<.35?[[R()<.5?'sci':'sci',x+k,GROUND,'citizen']]:[]));
-    x+=gap;const w=ri(14,24),floors=x>330&&x<360?5:ri(3,8),kind=(x>=320&&x<350)?'police':pick2(R,names);
-    makeBuilding(x,w,floors,kind,R);x+=w;n++;}
-  // army barricade before city hall
+  // a street of blocks: building, then a park or a short alley, then the next building
+  const plan=[['DINER',1],['APARTMENTS',6],['PIZZA',1],['HOTEL',7],['ARCADE',2],['OFFICES',6],['POLICE',4],['BANK',2],['APARTMENTS',8],['CINEMA',2],['MARKET',1],['TOWER',9],['OFFICES',5]];
+  let x=74;
+  for(let i=0;x<548;i++){const [kind,fl]=plan[i%plan.length],shop=fl<=2,w=shop?ri(14,18):kind==='TOWER'?ri(16,18):ri(18,24);
+    makeBuilding(x,w,fl,kind,R);x+=w;
+    const park=i%2===0;const gap=park?ri(14,20):ri(4,6);
+    if(park)makePark(x,gap,R);else{CITY.lamps.push(x+Math.floor(gap/2));if(R()<.5)SPAWNS3.push(['sci',x+2,GROUND,'citizen']);}
+    x+=gap;}
+  // the final stretch: open plaza, army barricade, then CITY HALL
+  const plaza=x;makePark(plaza,Math.max(10,600-plaza),R,true);x=600;
   for(const bx of [604,616,628])for(let k=0;k<3;k++){cset(bx+k,GROUND-1,1,10);if(k===1)cset(bx+k,GROUND-2,1,10);}
   for(const sx of [606,610,614,620,624,630])SPAWNS3.push(['soldier',sx,GROUND]);
   SPAWNS3.push(['heavy',612,GROUND],['heavy',626,GROUND]);
-  // CITY HALL
   const hx=640,hw=38,hf=6;makeBuilding(hx,hw,hf,'CITY HALL',R,true);
-  const top=GROUND-hf*6;for(let k=0;k<12;k++){const r=Math.round(Math.sqrt(Math.max(0,144-((k-5.5)*2)**2))/1.6);}
-  for(let dx=-12;dx<=12;dx++){const hh=Math.round(Math.sqrt(144-dx*dx)*.7);for(let y=top-hh;y<top;y++)cset(hx+Math.floor(hw/2)+dx,y,2,8);}
-  CITY.hall={x:hx,w:hw,top,goalY:GROUND-(hf-1)*6};
-  // street people
-  for(let tx=80;tx<600;tx+=ri(9,16)){const r=R(),type=tx<150?(r<.8?'citizen':'police'):tx<330?(r<.55?'citizen':r<.9?'police':'swat'):(r<.35?'citizen':r<.75?'police':'swat');
+  const top=GROUND-hf*6,cxh=hx+Math.floor(hw/2);
+  for(let dx=-12;dx<=12;dx++){const hh=Math.round(Math.sqrt(144-dx*dx)*.7);for(let y=top-hh;y<top;y++){cset(cxh+dx,y,2,8);}}
+  CITY.hall={x:hx,w:hw,top,goalY:GROUND-(hf-1)*6,domeTop:top-8};
+  // street people between blocks
+  for(let tx=80;tx<598;tx+=ri(10,16)){if(CITY.col[tx]>=0)continue;const r=R(),type=tx<180?(r<.8?'citizen':'police'):tx<380?(r<.5?'citizen':r<.88?'police':'swat'):(r<.3?'citizen':r<.7?'police':'swat');
     SPAWNS3.push(type==='citizen'?['sci',tx,GROUND,'citizen']:type==='police'?['guard',tx,GROUND,'police']:['heavy',tx,GROUND,'swat']);}
-  // a few in the sewer
-  for(let tx=90;tx<600;tx+=ri(40,70))SPAWNS3.push(['sci',tx,S1+1,'citizen']);
+}
+function makePark(x,w,R,plaza){
+  CITY.parks.push({x,w,plaza:!!plaza});
+  for(let k=0;k<w;k++){cset(x+k,GROUND,1,6);cset(x+k,GROUND+1,1,6);}
+  // trees you can hop on: a small leafy platform on top of each trunk
+  const trees=[];for(let k=3;k<w-3;k+=7+Math.floor(R()*3))trees.push(x+k);
+  CITY.parks[CITY.parks.length-1].trees=trees;
+  for(const t of trees){const hgt=3+Math.floor(R()*2);for(let k=-1;k<=1;k++)cset(t+k,GROUND-hgt,5,5);CITY.parks[CITY.parks.length-1]['h'+t]=hgt;}
+  CITY.lamps.push(x+1);if(w>12)CITY.lamps.push(x+w-2);
+  for(let k=2;k<w-2;k+=6)if(R()<.6)SPAWNS3.push(['sci',x+k,GROUND,'citizen']);
 }
 function pick2(R,a){return a[Math.floor(R()*a.length)];}
+const BKIND={APARTMENTS:{v:0,bg:'#2a1e22',bg2:'#2e2226'},OFFICES:{v:1,bg:'#1c2228',bg2:'#1f262c'},HOTEL:{v:2,bg:'#2a1a2a',bg2:'#2e1d2e'},POLICE:{v:1,bg:'#1a2030',bg2:'#1c2434'},
+  TOWER:{v:3,bg:'#141c28',bg2:'#16202c'},'CITY HALL':{v:4,bg:'#2a2214',bg2:'#2e2617'},DINER:{v:2,bg:'#2a2418',bg2:'#2e271b'},PIZZA:{v:0,bg:'#2a2418',bg2:'#2e271b'},
+  ARCADE:{v:3,bg:'#1a1430',bg2:'#1d1634'},BANK:{v:4,bg:'#22261c',bg2:'#252a1f'},CINEMA:{v:0,bg:'#2a1418',bg2:'#2e161b'},MARKET:{v:2,bg:'#20261a',bg2:'#23291d'}};
 function makeBuilding(x,w,floors,kind,R,hall){
-  const top=GROUND-floors*6;
+  const top=GROUND-floors*6,bi=CITY.blds.length;
+  for(let k=0;k<w;k++)CITY.col[x+k]=bi;
   for(let y=top;y<GROUND;y++)for(let k=0;k<w;k++){const wall=k===0||k===w-1||y===top;cset(x+k,y,wall?2:0,8);}
-  for(let f=1;f<floors;f++){const r=GROUND-f*6;for(let k=1;k<w-1;k++)cset(x+k,r,5,8);}
+  // floors with a stairwell gap on alternating sides
+  const gaps=[];
+  for(let f=1;f<floors;f++){const r=GROUND-f*6,left=f%2===1,g0=left?x+1:x+w-5;gaps.push([f,g0]);
+    for(let k=1;k<w-1;k++){const tx=x+k;cset(tx,r,(tx>=g0&&tx<g0+4)?0:5,8);}}
+  // ground floor doors both sides
   for(let y=GROUND-4;y<GROUND;y++){cset(x,y,0,8);cset(x+w-1,y,0,8);}
-  for(let f=0;f<floors;f++){const r=GROUND-f*6;for(const y of [r-4,r-3]){if(f>0){cset(x,y,3,8);cset(x+w-1,y,3,8);}}}
-  if(!hall&&R()<.45){const bx=x+Math.floor(w/2)-3;for(let k=0;k<6;k++)cset(bx+k,top-5,5,5);}
-  CITY.blds.push({x,w,top,floors,kind});CITY.signs.push([x+Math.floor(w/2),top+2,kind]);
-  for(let f=0;f<floors;f++){const r=GROUND-f*6,c=1+Math.floor(R()*2);
-    for(let j=0;j<c;j++){const tx=x+2+Math.floor(R()*(w-4));
-      if(kind==='police'||hall&&f>0)SPAWNS3.push(R()<.5?['guard',tx,r,'police']:['heavy',tx,r,'swat']);
+  // windows on the side walls of upper floors
+  for(let f=1;f<floors;f++){const r=GROUND-f*6;for(const y of [r-4,r-3]){cset(x,y,3,8);cset(x+w-1,y,3,8);}}
+  CITY.blds.push({x,w,top,floors,kind,gaps,hall:!!hall});CITY.signs.push([x+Math.floor(w/2),top,kind]);
+  // people inside, by building type
+  for(let f=0;f<floors;f++){const r=GROUND-f*6,c=kind==='TOWER'||kind==='OFFICES'?2:1;
+    for(let j=0;j<c;j++){const tx=x+5+Math.floor(R()*(w-10));
+      if(kind==='POLICE'||hall&&f>0)SPAWNS3.push(R()<.55?['guard',tx,r,'police']:['heavy',tx,r,'swat']);
+      else if(kind==='BANK'&&f===0)SPAWNS3.push(['guard',tx,r,'police']);
       else SPAWNS3.push(['sci',tx,r,'citizen']);}}
 }
+const BPAL=[{w:['#5a3a34','#563631','#5e3e37'],m:'#3e2622',k:'brick'},{w:['#5a5a62','#56565e','#5e5e66'],m:'#46464e',k:'panel'},{w:['#7a6448','#766044','#7e684c'],m:'#5a4834',k:'brick'},
+  {w:['#2a3a52','#2c3c56','#28384e'],m:'#3a5a7a',k:'glass'},{w:['#c8c0b0','#c4bcac','#ccc4b4'],m:'#9a9284',k:'stone'}];
 function drawCityTile(g,px,py,tx,ty,c,lab,h){
-  if(lab===8){ // building
-    if(c===0||c===5){g.fillStyle=(tx%6===0)?'#241c2a':'#1e1824';g.fillRect(px,py,8,8);const fl=(GROUND-ty)%6;if(fl===1){g.fillStyle='#3a2a24';g.fillRect(px,py+6,8,2);}
-      if(fl===3&&h%11===0){g.fillStyle='#4a3a30';g.fillRect(px+2,py+1,4,3);g.fillStyle='#e8c860';g.fillRect(px+3,py+2,2,1);}
-      if(c===5){g.fillStyle='#5a4a38';g.fillRect(px,py,8,3);g.fillStyle='#8a7458';g.fillRect(px,py,8,1);}return;}
-    if(c===3){g.fillStyle='#1a2a40';g.fillRect(px,py,8,8);g.fillStyle=h%3===0?'#e8c860':'#3a6a9a';g.fillRect(px+1,py+1,6,6);g.fillStyle='#9ad0ff';g.fillRect(px+1,py+1,2,1);g.fillStyle='#4a3a30';g.fillRect(px,py+7,8,1);return;}
-    g.fillStyle=['#5a3a34','#563631','#5e3e37'][h%3];g.fillRect(px,py,8,8);g.fillStyle='#3e2622';g.fillRect(px,py+3,8,1);g.fillRect(px,py+7,8,1);g.fillRect(px+((ty%2)?2:6),py,1,3);g.fillRect(px+((ty%2)?6:2),py+4,1,3);
+  if(lab===8){const bi=CITY.col[tx],B=bi>=0?CITY.blds[bi]:null,K=B?BKIND[B.kind]||BKIND.APARTMENTS:BKIND.APARTMENTS,pal=BPAL[K.v];
+    if(c===0||c===5){g.fillStyle=(tx%4===0)?K.bg2:K.bg;g.fillRect(px,py,8,8);const fl=(GROUND-ty)%6;
+      if(fl===1){g.fillStyle='#3a2a24';g.fillRect(px,py+6,8,2);g.fillStyle='#4a3a30';g.fillRect(px,py+6,8,1);}
+      if(c===5){g.fillStyle='#5a4a38';g.fillRect(px,py,8,3);g.fillStyle='#8a7458';g.fillRect(px,py,8,1);g.fillStyle='#3a2e24';g.fillRect(px,py+3,8,1);}return;}
+    if(c===3){g.fillStyle='#1a2a40';g.fillRect(px,py,8,8);g.fillStyle=h%3===0?'#e8c860':'#3a6a9a';g.fillRect(px+1,py+1,6,6);g.fillStyle='#9ad0ff';g.fillRect(px+1,py+1,2,1);g.fillStyle=pal.m;g.fillRect(px,py+7,8,1);return;}
+    if(B&&B.hall&&ty<B.top){g.fillStyle=['#c8a040','#d0a848','#c09838'][h%3];g.fillRect(px,py,8,8);g.fillStyle='#ffd870';if(h%5===0)g.fillRect(px+2,py+2,1,1);if(airish(tx,ty-1)){g.fillStyle='#ffe8a0';g.fillRect(px,py,8,1);}return;}
+    g.fillStyle=pal.w[h%3];g.fillRect(px,py,8,8);g.fillStyle=pal.m;
+    if(pal.k==='brick'){g.fillRect(px,py+3,8,1);g.fillRect(px,py+7,8,1);g.fillRect(px+((ty%2)?2:6),py,1,3);g.fillRect(px+((ty%2)?6:2),py+4,1,3);}
+    else if(pal.k==='panel'){g.fillRect(px,py+7,8,1);g.fillRect(px+7,py,1,8);}
+    else if(pal.k==='glass'){g.fillRect(px+3,py,1,8);if(h%4===0){g.fillStyle='#5a8ab8';g.fillRect(px+1,py+1,1,3);}}
+    else{g.fillRect(px,py+7,8,1);if(tx%2===0)g.fillRect(px,py,1,8);}
     if(airish(tx,ty-1)&&bgr[idx(tx,Math.max(0,ty-1))]===5){g.fillStyle='#7a7a82';g.fillRect(px,py,8,2);g.fillStyle='#9a9aa2';g.fillRect(px,py,8,1);}
     return;}
-  if(lab===9){ // sewer
-    if(c===0||c===5){g.fillStyle=(tx+ty)%2?'#0e1612':'#101a14';g.fillRect(px,py,8,8);if(ty%3===0){g.fillStyle='#16221a';g.fillRect(px,py,8,1);}
-      if(!airish(tx,ty+1)){g.fillStyle='#1a4a3a';g.fillRect(px,py+4,8,4);g.fillStyle='#2a6a52';g.fillRect(px+(h%6),py+4,2,1);}return;}
-    g.fillStyle=['#2a3a32','#26362e','#2e3e36'][h%3];g.fillRect(px,py,8,8);g.fillStyle='#1a2620';g.fillRect(px,py+3,8,1);g.fillRect(px+((ty%2)?3:6),py,1,3);
-    if(airish(tx,ty-1)){g.fillStyle='#4a5a4a';g.fillRect(px,py,8,1);}return;}
-  if(lab===10){ // street
-    g.fillStyle=['#2a2a30','#28282e','#2c2c32'][h%3];g.fillRect(px,py,8,8);
+  if(lab===10){g.fillStyle=['#2a2a30','#28282e','#2c2c32'][h%3];g.fillRect(px,py,8,8);
     if(airish(tx,ty-1)){g.fillStyle='#4a4a52';g.fillRect(px,py,8,2);g.fillStyle='#6a6a72';g.fillRect(px,py,8,1);if(tx%6<3&&ty===GROUND){g.fillStyle='#c8b040';g.fillRect(px,py+4,8,1);}}
     return;}
+  g.fillStyle='#1a1a1e';g.fillRect(px,py,8,8);
 }
+function paintCityDecor(){
+  const g=WG,R=cityRng(4242),air=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return airish(tx,ty);};
+  const F=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
+  // ---- inside the buildings: stairs, door frames, furniture that fits the place ----
+  for(const B of CITY.blds){const x0=(B.x+1)*TS,x1=(B.x+B.w-1)*TS;
+    for(const [f,g0] of B.gaps){const yTop=(GROUND-f*6)*TS,yBot=yTop+48,left=g0===B.x+1,sx=left?(g0+4)*TS:(g0)*TS;
+      for(let s=0;s<8;s++){const stx=left?sx+s*4:sx-4-s*4,sty=yTop+2+s*6;F(stx,sty,4,2,'#6a5a48');F(stx,sty+2,4,1,'#3a2e24');}
+      F(left?sx:sx-34,yTop+1,1,46,'#4a3a2e');}
+    for(const dx of [B.x,B.x+B.w-1]){const px=dx*TS;F(px,(GROUND-5)*TS,8,2,'#3a2a20');F(px,(GROUND-5)*TS,8,1,'#6a5a44');}
+    for(let f=0;f<B.floors;f++){const fy=(GROUND-f*6)*TS,gp=B.gaps.find(q=>q[0]===f+1),avoid=gp?[gp[1]*TS-8,(gp[1]+4)*TS+40]:[-1,-1];
+      const slots=[];for(let px=x0+12;px<x1-24;px+=26)if(!(px+16>avoid[0]&&px<avoid[1]))slots.push(px);
+      const kind=B.kind;
+      for(const px of slots){const r=R();
+        if(kind==='APARTMENTS'||kind==='HOTEL'&&f>0){if(r<.4){F(px,fy-6,16,4,'#e8e0d0');F(px,fy-7,5,3,'#ffffff');F(px+5,fy-6,11,3,kind==='HOTEL'?'#8a2a3a':'#3a6aa8');F(px,fy-2,1,2,'#3a2a20');F(px+15,fy-2,1,2,'#3a2a20');}
+          else if(r<.65){F(px+2,fy-14,10,14,'#4a3424');F(px+3,fy-13,8,5,'#3a2a1c');F(px+3,fy-7,8,6,'#3a2a1c');F(px+10,fy-10,1,1,'#c8a040');}
+          else if(r<.85){F(px,fy-8,8,4,'#2a2a30');F(px+1,fy-7,6,2,'#4ab8f0');F(px+3,fy-4,2,4,'#2a2a30');}
+          else{F(px+4,fy-12,1,12,'#6a5a44');F(px+1,fy-15,7,4,'#e8c860');}}
+        else if(kind==='OFFICES'||kind==='TOWER'||kind==='POLICE'||kind==='CITY HALL'){if(r<.6){F(px,fy-7,16,2,'#6a5038');F(px+1,fy-5,1,5,'#4a3828');F(px+14,fy-5,1,5,'#4a3828');F(px+4,fy-12,7,5,'#2a2a30');F(px+5,fy-11,5,3,kind==='POLICE'?'#3a8aff':'#4af0a0');F(px+7,fy-7,1,1,'#2a2a30');}
+          else if(r<.8){F(px+4,fy-10,4,10,'#3a6a4a');F(px+2,fy-14,8,5,'#4a9a5a');F(px+4,fy-2,4,2,'#6a4a30');}
+          else{F(px+2,fy-16,6,16,'#7a7a84');F(px+3,fy-15,4,4,'#9ad0ff');}
+          if(kind==='POLICE'&&f===1&&px===slots[0]){for(let k=0;k<6;k++)F(px+k*4,fy-40,1,40,'#9a9aa2');F(px,fy-40,24,1,'#9a9aa2');}}
+        else if(kind==='PIZZA'||kind==='DINER'){if(r<.5){F(px,fy-8,20,2,'#c83a3a');F(px+2,fy-6,16,6,'#e8e0d0');F(px+3,fy-11,3,3,'#e8c860');F(px+12,fy-11,4,3,'#c86a3a');}
+          else{F(px+4,fy-7,8,2,'#8a6a40');F(px+7,fy-5,2,5,'#4a3828');F(px+2,fy-4,3,4,'#c83a3a');F(px+11,fy-4,3,4,'#c83a3a');}}
+        else if(kind==='ARCADE'){F(px+2,fy-18,10,18,'#1a1a30');F(px+3,fy-16,8,6,['#ff3a8a','#3af0ff','#ffe83a'][Math.floor(R()*3)]);F(px+4,fy-8,6,2,'#c83a3a');F(px+2,fy-19,10,2,'#ff3a8a');}
+        else if(kind==='BANK'){if(r<.5){F(px,fy-9,20,9,'#5a4a30');F(px,fy-9,20,1,'#c8a040');}else{F(px+2,fy-22,16,22,'#6a6a74');F(px+6,fy-16,8,8,'#9a9aa4');F(px+9,fy-13,2,2,'#2a2a30');}}
+        else if(kind==='CINEMA'){if(r<.4)F(px-6,fy-30,34,18,'#e8e8f0');else{F(px,fy-6,14,6,'#8a1424');F(px,fy-8,14,2,'#a82434');}}
+        else if(kind==='MARKET'){F(px,fy-20,18,20,'#5a4a34');for(let k=0;k<3;k++){F(px+1,fy-18+k*6,16,1,'#3a2e20');for(let j=0;j<4;j++)F(px+2+j*4,fy-22+k*6+3,3,3,['#c83a3a','#e8c860','#3a9a4a','#e86a2a'][(j+k)%4]);}}
+        else if(kind==='HOTEL'&&f===0){F(px,fy-10,22,10,'#6a3a2a');F(px,fy-10,22,1,'#c8a040');F(px+8,fy-14,6,4,'#c8a040');}
+      }}
+    // the Mayor's office: gold carpet, big desk and flags
+    if(B.hall){const fy=(B.top+6)*TS,ox=(B.x+B.w/2)*TS;F(x0,fy-1,x1-x0,1,'#ffd870');for(let px=x0+4;px<x1-4;px+=6)F(px,fy-1,3,1,'#c8a040');
+      F(ox-18,fy-10,36,10,'#6a3a1a');F(ox-18,fy-10,36,2,'#c8a040');F(ox-4,fy-20,8,10,'#2a1a10');F(ox-3,fy-24,6,5,'#e0b090');
+      for(const s of [-1,1]){F(ox+s*30,fy-34,1,34,'#c8c8d0');F(ox+s*30+(s>0?1:-9),fy-34,8,6,'#3a6ad8');}}
+  }
+  // ---- parks: grass, trees, benches, a fountain in the big plaza ----
+  for(const Pk of CITY.parks){const x0=Pk.x*TS,x1=(Pk.x+Pk.w)*TS,gy=GROUND*TS;
+    for(let px=x0;px<x1;px+=3)if(R()<.5)F(px,gy-2,1,2,['#4f8a36','#6ab04a','#3a6a2a'][Math.floor(R()*3)]);
+    for(let px=x0+6;px<x1-6;px+=11)if(R()<.4)F(px,gy-3,2,2,['#ff6a8a','#ffe83a','#ffffff','#b07aff'][Math.floor(R()*4)]);
+    for(const t of Pk.trees){const hgt=Pk['h'+t],tx=t*TS+4,top=(GROUND-hgt)*TS;F(tx-1,top,3,gy-top,'#5a3a22');F(tx,top,1,gy-top,'#7a5232');
+      for(let k=0;k<44;k++){const a=R()*6.28,rr=Math.sqrt(R())*13,cx=tx+Math.cos(a)*rr*1.1,cy=top-6+Math.sin(a)*rr*.7;F(cx-4,cy-3,8,6,['#2a5a22','#3a7a2a','#4a9a32','#2e6a24'][Math.floor(R()*4)]);}}
+    for(let px=x0+20;px<x1-20;px+=46){if(Pk.trees.some(t=>Math.abs(t*TS-px)<12))continue;F(px,gy-6,14,2,'#7a5232');F(px,gy-9,14,1,'#7a5232');F(px+1,gy-4,1,4,'#3a3a44');F(px+12,gy-4,1,4,'#3a3a44');}
+    if(Pk.plaza){const cx=(x0+x1)/2;F(cx-20,gy-6,40,6,'#9a9aa2');F(cx-18,gy-5,36,3,'#3a8ad8');F(cx-3,gy-20,6,14,'#9a9aa2');F(cx-8,gy-22,16,3,'#9a9aa2');
+      for(let k=0;k<10;k++)F(cx-8+k*1.7,gy-28+Math.abs(k-5)*1.2,1,4,'#9ad8ff');
+      F(cx-30,gy-46,60,12,'#0a0610');F(cx-30,gy-46,60,1,'#c8a040');txtG(g,'CITY HALL',cx-17,gy-43,'#ffd870');F(cx+20,gy-42,6,4,'#ffd870');F(cx+26,gy-43,2,6,'#ffd870');F(cx+28,gy-42,1,4,'#ffd870');F(cx-1,gy-34,2,28,'#5a5a62');}}
+  // ---- rooftop signs and street lamps ----
+  for(const [tx,ty,s] of CITY.signs){if(s==='CITY HALL')continue;const label=s==='POLICE'?'POLICE':s,w=label.length*4+7,px=tx*TS-w/2,py=ty*TS-14;
+    F(px+3,py+10,1,4,'#3a3a44');F(px+w-4,py+10,1,4,'#3a3a44');F(px-1,py-1,w+2,12,'#0a0610');
+    const col=s==='POLICE'?'#3a8aff':['PIZZA','DINER','ARCADE','CINEMA'].includes(s)?'#ff3a8a':s==='BANK'?'#c8a040':'#c83a5a';F(px,py,w,1,col);F(px,py+9,w,1,col);txtG(g,label,px+4,py+2,s==='POLICE'?'#9ad0ff':'#ffe8b0');
+    if(s==='POLICE'){F(px+w+3,py+6,3,3,'#ff2a2a');F(px-6,py+6,3,3,'#3a6aff');}}
+  for(const tx of CITY.lamps){const x=tx*TS+4,y=GROUND*TS;if(!air(x,y-4))continue;F(x,y-30,2,30,'#3a3a44');F(x-4,y-30,8,2,'#3a3a44');F(x-4,y-28,3,1,'#ffe8a0');}
+  const H=CITY.hall;if(H){const cx=(H.x+H.w/2)*TS;F(cx,(H.domeTop-14)*TS,1,14*TS,'#c8c8d0');F(cx+1,(H.domeTop-14)*TS,12,8,'#3a6ad8');F(cx+1,(H.domeTop-14)*TS+3,12,1,'#ffffff');
+    for(let k=0;k<6;k++){F((H.x+3+k*6)*TS,(GROUND-5)*TS,4,5*TS,'#d8d0c0');F((H.x+3+k*6)*TS-1,(GROUND-5)*TS,6,2,'#ffffff');}
+    txtG(g,"MAYOR'S OFFICE",(H.x+H.w/2)*TS-27,(H.goalY-5)*TS+2,'#ffd870');
+    F((H.x+H.w/2)*TS-38,(H.top+1)*TS,76,10,'#0a0610');F((H.x+H.w/2)*TS-38,(H.top+1)*TS,76,1,'#c8a040');txtG(g,'CITY HALL',(H.x+H.w/2)*TS-17,(H.top+1)*TS+3,'#ffd870');}
+}
+function rebuildCity(){buildCity();WG.clearRect(0,0,WW,WH);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)drawTile(WG,x,y);paintCitySky();paintCityDecor();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)miniPx(x,y);}
+// ---- making the goal obvious: beacon over City Hall, objective bar, arrows near the end ----
+function drawCityBeacon(){if(CH!==3||!CITY.hall)return;const H=CITY.hall,cx=(H.x+H.w/2)*TS,top=H.domeTop*TS-6;
+  ctx.globalAlpha=.10+.05*Math.sin(time*3);ctx.fillStyle='#ffe8a0';ctx.fillRect(Math.round(cx-6+OX),0,12,Math.round(top+OY));ctx.globalAlpha=.06;ctx.fillRect(Math.round(cx-14+OX),0,28,Math.round(top+OY));ctx.globalAlpha=1;
+  const ox=cx,oy=(H.goalY)*TS-14;if(Math.floor(time*4)%2)for(let k=0;k<3;k++)rect(ox-30+k*30+Math.sin(time*3+k)*3,oy-10-Math.abs(Math.sin(time*2+k))*4,2,2,'#ffd870');}
+function drawCh3Objective(){const R2=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};if(CH!==3||state!=='play'||!CITY.hall||C3T<6)return;const H=CITY.hall,gx=(H.x+H.w/2)*TS,gy=H.goalY*TS-10,d=Math.max(0,Math.round((gx-P.x)/TS));
+  const inHall=P.x>H.x*TS&&P.x<(H.x+H.w)*TS;
+  const msg=inHall?'CLIMB TO THE TOP FLOOR - THE MAYOR\'S OFFICE':d>60?'OBJECTIVE: REACH CITY HALL (EAST)  '+d+'M >>':'CITY HALL IS JUST AHEAD!  '+d+'M >>';
+  const w=msg.length*4+10;panel(W/2-w/2,4,w,11);txt(msg,W/2,7,d<=60||inHall?'#ffd870':'#d8c890',1,'center');
+  if(d<=80||inHall){ // big bouncing arrow to the office
+    const sx=gx+OX,sy=gy+OY,b=Math.abs(Math.sin(time*4))*5;
+    if(sx>10&&sx<W-10&&sy>20&&sy<H_-10){const ax=sx,ay=sy-22-b;R2(ax-1,ay-10,3,10,'#ffd870');for(let k=0;k<5;k++)R2(ax-(4-k),ay+k,1+(4-k)*2,1,'#ffd870');txt('HERE',ax,ay-18,'#ffd870',1,'center');}
+    else{const ex=clamp(sx,14,W-14),ey=clamp(sy,24,H_-24),a=Math.atan2(sy-H_/2,sx-W/2),ca=Math.cos(a),sa=Math.sin(a);
+      for(let i=0;i<10;i++)R2(ex-ca*i,ey-sa*i,2,2,'#ffd870');for(let k=0;k<5;k++){R2(ex-ca*k+sa*k,ey-sa*k-ca*k,2,2,'#ffd870');R2(ex-ca*k-sa*k,ey-sa*k+ca*k,2,2,'#ffd870');}}}
+  if(inHall){const B=CITY.blds.find(b=>b.hall);if(B)for(const [f,g0] of B.gaps){const px=(g0+2)*TS+OX,py=(GROUND-f*6)*TS+OY-4-Math.abs(Math.sin(time*4+f))*3;if(px>0&&px<W&&py>0&&py<H_){R2(px-1,py-6,2,6,'#ffd870');for(let k=0;k<3;k++)R2(px-k-1,py-6+k,2+k*2,1,'#ffd870');}}}
+}
+const H_=216;
+
 function paintCitySky(){
   const g=WG,gy=GROUND*TS,R=cityRng(99);
   for(const layer of [0,1]){let x=0;while(x<WW){const w=20+Math.floor(R()*40),h=(layer?40:90)+Math.floor(R()*(layer?70:140));
@@ -1146,22 +1233,13 @@ function paintCitySky(){
       for(let wy=gy-h+6;wy<gy-4;wy+=7)for(let wx=x+3;wx<x+w-3;wx+=5){if(R()<.3){const tx=Math.floor(wx/TS),ty=Math.floor(wy/TS);if(bgr[idx(tx,ty)]===5&&airish(tx,ty)){g.fillStyle=R()<.5?'#c8a850':'#7a6a40';g.fillRect(wx,wy,2,2);}}}
       x+=w+Math.floor(R()*10);}}
 }
-function paintCityDecor(){
-  const g=WG;
-  for(const [tx,ty,s] of CITY.signs){const w=s.length*4+5,px=tx*TS-w/2,py=ty*TS;g.fillStyle='#0a0610';g.fillRect(px-2,py-2,w,10);g.fillStyle=s==='police'?'#3a6ad8':s==='CITY HALL'?'#c8a040':'#c83a5a';g.fillRect(px-2,py-2,w,1);txtG(g,s==='police'?'POLICE':s,px+1,py,s==='police'?'#9ad0ff':'#ffe8b0');}
-  for(const tx of CITY.lamps){const x=tx*TS+4,y=GROUND*TS;g.fillStyle='#3a3a44';g.fillRect(x,y-30,2,30);g.fillRect(x-4,y-30,8,2);g.fillStyle='#ffe8a0';g.fillRect(x-4,y-28,3,1);}
-  const H=CITY.hall;if(H){const cx=(H.x+H.w/2)*TS;g.fillStyle='#8a8a92';g.fillRect(cx,(H.top-28)*TS,1,20*TS/8*1);g.fillStyle='#3a6ad8';g.fillRect(cx+1,(H.top-28)*TS,10,6);
-    for(let k=0;k<6;k++){g.fillStyle='#9a9aa2';g.fillRect((H.x+3+k*6)*TS,(GROUND-5)*TS,4,5*TS);}
-    txtG(g,"MAYOR'S OFFICE",(H.x+4)*TS,(H.goalY-5)*TS+2,'#ffd870');}
-}
-function rebuildCity(){buildCity();WG.clearRect(0,0,WW,WH);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)drawTile(WG,x,y);paintCitySky();paintCityDecor();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)miniPx(x,y);}
 // ---------- helicopters ----------
-function spawnHeli(){const side=Math.random()<.5?-1:1;HELI.push({x:P.x+side*260,y:Math.max(14*TS,P.y-140),vx:0,vy:0,side:-side,hp:30,mhp:30,cd:2,burst:0,bt:0,flash:0,inv:0,dead:false,deadT:0,crashed:false,rot:0,t:0});addText(P.x,P.y-70,'POLICE CHOPPER!','#3a8aff');}
+function spawnHeli(){CITY.heliN=(CITY.heliN||0)+1;const side=Math.random()<.5?-1:1;HELI.push({x:P.x+side*260,y:Math.max(14*TS,P.y-140),vx:0,vy:0,side:-side,hp:30,mhp:30,cd:2,burst:0,bt:0,flash:0,inv:0,dead:false,deadT:0,crashed:false,rot:0,t:0});addText(P.x,P.y-70,'POLICE CHOPPER!','#3a8aff');}
 function hitHeli(h,d,force){if(h.dead||(!force&&h.inv>0))return false;d=Math.max(1,Math.round(d*U.dmg*DEVDMG()));h.hp-=d;h.flash=.1;h.inv=.2;sparks(h.x,h.y,8,['#ffffff','#ffd23b']);SFX.tink();addText(h.x,h.y-16,String(d),'#ffffff');
   if(h.hp<=0){h.dead=true;h.vy=-40;addText(h.x,h.y-22,'CHOPPER DOWN','#ffd23b');gainXP(8);SFX.boom();}return true;}
 function updHelis(dt){
   if(CH!==3)return;
-  if(state==='play'){heliT-=dt;const out=P.y<(GROUND+1)*TS&&P.x>90*TS&&P.x<640*TS;if(out&&heliT<=0&&HELI.filter(h=>!h.dead).length<2){heliT=rnd(14,22);spawnHeli();}}
+  if(state==='play'){heliT-=dt;const out=P.y<(GROUND+1)*TS&&P.x>70*TS&&P.x<640*TS;if(out&&heliT<=0&&P.form>=4&&CITY.heliN<5&&HELI.filter(h=>!h.dead).length<2){heliT=rnd(14,22);spawnHeli();}}
   const pcx=P.x,pcy=P.y-P.h/2;
   for(const h of HELI){h.t+=dt;h.flash-=dt;h.inv-=dt;
     if(h.dead){h.deadT+=dt;if(!h.crashed){h.vy+=420*dt;h.vx*=.99;h.rot+=dt*8;h.x+=h.vx*dt;h.y+=h.vy*dt;if(Math.random()<.6)part(h.x,h.y,rnd(-10,10),-rnd(10,30),rnd(.6,1.2),pick(['#3a3440','#ff7a1a']),2,-10);
@@ -2057,7 +2135,7 @@ function draw(){
   if(CH!==3){drawLampFix();drawAnimDecor();for(const v of VATS)drawVatObj(v);}
   for(const b of BN){if(!b.pile&&b.age>37&&Math.floor(time*10)%2)continue;boneAt(b.x,b.y,b.rot,false);}
   if(P){if(state!=='cut'&&state!=='bomb')for(const h of HU)drawLaser(h);for(const h of HU)drawHuman(h);if(state==='cut'||state==='bomb')for(const m of MN)drawMinion(m);if(state!=='over')drawPlayer();
-    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawGeneral();if(CH===3)for(const h of HELI)drawHeli(h);drawShells();drawNeedles();
+    for(const t of TU)drawTurret(t);for(const t of TK)drawTank(t);for(const m of MCH)drawMech(m);drawGeneral();if(CH===3){drawCityBeacon();for(const h of HELI)drawHeli(h);}drawShells();drawNeedles();
     for(const b of BL){if(b.orb){rect(b.x-2,b.y-2,5,5,'#7a1a0a');rect(b.x-1,b.y-1,3,3,'#ff5a2a');rect(b.x,b.y,1,1,'#fff0a0');if(Math.random()<.5)part(b.x,b.y,rnd(-8,8),rnd(-8,8),.25,'#ff7a3a',1);continue;}const l=Math.hypot(b.vx,b.vy)||1;line(b.x,b.y,b.x-b.vx/l*4,b.y-b.vy/l*4,b.heavy&&b.dmg>=1?2:1,b.heavy&&b.dmg>=1?'#ff7a3a':'#ffe08a');}
     if(state==='play')drawAim();}
   for(const r of RG){const n=Math.max(14,r.r*2|0);ctx.fillStyle=r.life>r.ml/2?'#ffffff':'#ffd23b';for(let i=0;i<n;i++){const a=i/n*6.28;ctx.fillRect(Math.round(r.x+Math.cos(a)*r.r+OX),Math.round(r.y+Math.sin(a)*r.r*.55+OY),2,1);}}
@@ -2073,7 +2151,7 @@ function draw(){
   for(const t of TX){ctx.globalAlpha=clamp(t.life*2,0,1);{let x=t.x;if(t.big){const hw=t.s.length*4*(t.sc||1)/2+3;x=clamp(x,cam.x+hw,cam.x+W-hw);}txt(t.s,x+OX,t.y+OY,t.col,t.sc||1,'center');}}ctx.globalAlpha=1;
   if(flashT>0){ctx.globalAlpha=clamp(flashT*2.5,0,.5);ctx.fillStyle=flashC;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
   if(state==='title'||(state==='code'&&CODE&&CODE.prev==='title'))drawTitle();
-  else if(state!=='cut'&&state!=='intro'&&state!=='bomb'&&state!=='bossintro'&&state!=='ch3end'&&P){drawHUD();drawCh2Card(DRAW_DT);drawCh3Card(DRAW_DT);
+  else if(state!=='cut'&&state!=='intro'&&state!=='bomb'&&state!=='bossintro'&&state!=='ch3end'&&P){drawHUD();drawCh2Card(DRAW_DT);drawCh3Card(DRAW_DT);drawCh3Objective();
     if(state==='levelup')drawLevelUp();
     if(state==='pause'){ctx.fillStyle='rgba(6,4,10,.6)';ctx.fillRect(0,0,W,H);txt('PAUSED',W/2,90,BW,3,'center');txt('PRESS P OR CLICK TO RESUME',W/2,118,'#8a82a0',1,'center');txt('PRESS 0 TO ENTER A CODE',W/2,130,'#6a6280',1,'center');}
     if(state==='over'){ctx.fillStyle='rgba(6,4,10,'+Math.min(.7,overT)+')';ctx.fillRect(0,0,W,H);
