@@ -511,7 +511,7 @@ function updHumans(dt){
     h.knock-=dt;h.stun-=dt;h.inv-=dt;h.flash-=dt;h.alert-=dt;h.cd-=dt;h.pt-=dt;h.excl-=dt;
     const ex=h.x,ey=h.y-h.h+3,dx=pcx-ex,d=Math.hypot(dx,pcy-ey);
     const facing=Math.sign(dx)===h.face;
-    const sees=state==='play'&&!P.hidden&&d<190&&(facing||d<50||h.alert>0)&&los(ex,ey,pcx,pcy);
+    const sees=state==='play'&&!P.hidden&&!GHOST&&d<190&&(facing||d<50||h.alert>0)&&los(ex,ey,pcx,pcy);
     if(sees){if(h.alert<=0){h.excl=.6;if(h.skin&&h.skin!=='citizen'&&(h.yellT||0)<time){h.yellT=time+1.5;yell(h.x,h.y-40,h.skin==='police'?pick(['FREEZE!','SHOTS FIRED!','STOP RIGHT THERE!']):pick(['SWAT! MOVE IN!','SHIELDS UP!']),'#ffffff');}}h.alert=4;h.lx=pcx;h.ly=pcy;}
     let want=0,spd=26,ledge=true;
     if(h.knock>0||h.stun>0){h.aim=0;}
@@ -703,7 +703,7 @@ function updTurrets(dt){
   const pcx=P.x,pcy=P.y-P.h/2;
   for(const t of TU){if(t.dead)continue;t.flash-=dt;t.cd-=dt;t.inv-=dt;
     const dx=pcx-t.x,dy=pcy-t.y,d=Math.hypot(dx,dy)||1;
-    const ok=state==='play'&&d<240&&(dx*t.nx+dy*t.ny)/d>-.1&&losFast(t.x+t.nx*5,t.y+t.ny*5,pcx,pcy);
+    const ok=state==='play'&&!GHOST&&d<240&&(dx*t.nx+dy*t.ny)/d>-.1&&losFast(t.x+t.nx*5,t.y+t.ny*5,pcx,pcy);
     if(ok)t.ang+=angDiff(Math.atan2(dy,dx),t.ang)*Math.min(1,dt*2.5);
     if(ok&&t.cd<=0){if(t.charge===0)SFX.charge();t.charge+=dt;if(t.charge>=1.4){t.charge=0;t.cd=2.8;const ca=Math.cos(t.ang),sa=Math.sin(t.ang);
       BL.push({x:t.x+t.nx*3+ca*7,y:t.y+t.ny*3+sa*7,vx:ca*115,vy:sa*115,life:4,dmg:[2,3,4,6,8,10,12][P.form],orb:true});
@@ -839,7 +839,7 @@ function updMechs(dt){
     m.flash-=dt;m.inv-=dt;m.cd-=dt;
     m.vy+=900*dt;const ny=m.y+m.vy*dt;if(solidPx(m.x-8,ny)||solidPx(m.x+8,ny)){if(m.vy>200)shake(3);m.vy=0;m.y=Math.floor(ny/TS)*TS;}else m.y=ny;
     const gx=m.x+m.face*10,gy=m.y-34,dx=pcx-gx,dy=pcy-gy,d=Math.hypot(dx,dy);
-    const sees=state==='play'&&!P.hidden&&d<320&&losFast(gx,gy,pcx,pcy);
+    const sees=state==='play'&&!P.hidden&&!GHOST&&d<320&&losFast(gx,gy,pcx,pcy);
     let walk=0,sgt=null;
     if(!sees&&m.siege){const T=siegeTarget();if(T){const tx=T.x+T.w/2,dd=Math.abs(tx-m.x)-T.w/2;m.face=tx>m.x?1:-1;m.ang+=angDiff(Math.atan2(T.y-Math.min(T.h,40)/2-gy,tx-gx),m.ang)*Math.min(1,dt*3);
       if(dd>100){if(m.fire<=0){const fx=m.x+m.face*16;if(!solidPx(fx,m.y-20)&&!solidPx(fx,m.y-40)&&solidPx(fx,m.y+3))walk=m.face;}}else sgt=T;}}
@@ -1272,12 +1272,13 @@ function updHelis(dt){
   for(const h of HELI){h.t+=dt;h.flash-=dt;h.inv-=dt;
     if(h.dead){h.deadT+=dt;if(!h.crashed){h.vy+=420*dt;h.vx*=.99;h.rot+=dt*8;h.x+=h.vx*dt;h.y+=h.vy*dt;if(Math.random()<.6)part(h.x,h.y,rnd(-10,10),-rnd(10,30),rnd(.6,1.2),pick(['#3a3440','#ff7a1a']),2,-10);
         if(solidPx(h.x,h.y+6)||h.y>WH-20){h.crashed=true;tankBoom(h.x,h.y);}}continue;}
-    const near=!P.hidden&&Math.hypot(pcx-h.x,pcy-h.y)<260,HT4=h.siege&&!near?siegeTarget():null;
+    const near=!P.hidden&&!GHOST&&Math.hypot(pcx-h.x,pcy-h.y)<260,HT4=h.siege&&!near?siegeTarget():null;
     let tx=HT4?HT4.x+HT4.w/2+h.side*50:pcx+h.side*80,ty=HT4?Math.max(10*TS,HT4.y-HT4.h-60):Math.max(10*TS,pcy-80);if(!HT4&&Math.abs(pcx-h.x)<30)h.side*=-1;if(HT4&&Math.random()<dt*.3)h.side*=-1;
     for(let k=0;k<12&&solidPx(tx,ty+8);k++)ty-=8;
+    if(solidPx(h.x,h.y)||solidPx(h.x,h.y+8)){h.y-=60*dt;h.x+=(h.x<WW/2?1:-1)*60*dt;}
     h.vx+=((tx-h.x)*1.4-h.vx)*Math.min(1,dt*1.6);h.vy+=((ty-h.y)*1.4-h.vy)*Math.min(1,dt*1.6);
     const nx=h.x+h.vx*dt,ny=h.y+h.vy*dt;if(!solidPx(nx,h.y)&&!solidPx(nx,h.y+8))h.x=nx;else h.vx=0;if(!solidPx(h.x,ny+8)&&!solidPx(h.x,ny-6))h.y=ny;else h.vy=-20;
-    h.cd-=dt;const sees=!P.hidden&&Math.hypot(pcx-h.x,pcy-h.y)<300&&losFast(h.x,h.y+6,pcx,pcy);
+    h.cd-=dt;const sees=!P.hidden&&!GHOST&&Math.hypot(pcx-h.x,pcy-h.y)<300&&losFast(h.x,h.y+6,pcx,pcy);
     if(h.cd<=0&&(sees||HT4&&Math.abs(h.x-tx)<60)){h.burst=4;h.bt=0;h.cd=2.6;h.bt4=sees?null:HT4;}
     if(h.burst>0){h.bt-=dt;if(h.bt<=0&&h.bt4){h.bt=.12;h.burst--;const T=h.bt4;for(let k=1;k<6;k++)part(h.x+(T.x+T.w/2-h.x)*k/6,h.y+6+(T.y-20-h.y)*k/6,0,0,.05,'#ffe08a',1);bldDmg(T,.8);SFX.shot();}else if(h.bt<=0){h.bt=.12;h.burst--;const a=Math.atan2(pcy-h.y-6,pcx-h.x)+rnd(-.06,.06);BL.push({x:h.x,y:h.y+6,vx:Math.cos(a)*320,vy:Math.sin(a)*320,life:1.5,dmg:Math.max(1.5,maxHP()*.05),mg:true});SFX.shot();}}
     if(Math.random()<.02)SFX.skitter&&0;}
@@ -1423,7 +1424,7 @@ function drawCh3Intro(){
   ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,0,W,14);ctx.fillRect(0,H-14,W,14);txt('ESC SKIP',W-6,4,'#6a6280',1,'right');
 }
 // ================= CHAPTER 4: THE SIEGE (defend the bone city) =================
-const C4={wallX:90,houses:[108,130,152,174],citX:196,citW:36,citF:3,field0:14,field1:60};
+const C4={wallX:90,wallW:8,wallH:36,houses:[126,160,194,228],citX:258,citW:36,citF:3,field0:14,field1:60};
 let BLD4=[],W4=null,C4T=0;
 const WAVES=[
  [['guard',6]],
@@ -1441,9 +1442,9 @@ function buildSiege(){
   for(let x=0;x<=C4.field0;x++){const top=x<6?20:20+Math.round((x-6)*50/9);for(let y=Math.min(GROUND,top);y<GROUND;y++)cset(x,y,1,7);}
   for(let x=C4.citX+C4.citW+6;x<MW;x++){const top=Math.max(8,GROUND-Math.round((x-(C4.citX+C4.citW+6))*5));for(let y=top;y<GROUND;y++)cset(x,y,1,7);}
   // the bone wall, drilled through by the humans
-  for(let x=C4.wallX;x<C4.wallX+4;x++)for(let y=GROUND-26;y<GROUND;y++)cset(x,y,2,11);
-  for(let x=C4.wallX;x<C4.wallX+4;x++){for(let y=GROUND-7;y<GROUND;y++)cset(x,y,0,11);for(let y=GROUND-18;y<GROUND-14;y++)cset(x,y,0,11);}
-  for(let k=-6;k<=-1;k++)cset(C4.wallX+k,GROUND-14,5,5); // a ledge to reach the upper hole
+  const WE=C4.wallX+C4.wallW;for(let x=C4.wallX;x<WE;x++)for(let y=GROUND-C4.wallH;y<GROUND;y++)cset(x,y,2,11);
+  for(let x=C4.wallX;x<WE;x++){for(let y=GROUND-7;y<GROUND;y++)cset(x,y,0,11);for(let y=GROUND-22;y<GROUND-17;y++)cset(x,y,0,11);}
+  for(let k=-7;k<=-1;k++)cset(C4.wallX+k,GROUND-17,5,5);for(let k=0;k<7;k++)cset(WE+k,GROUND-17,5,5);for(let k=-5;k<=-1;k++)cset(C4.wallX+k,GROUND-9,5,5); // a ledge to reach the upper hole
   // the bone citadel (old City Hall)
   const x0=C4.citX,w=C4.citW,top=GROUND-C4.citF*7;
   for(let y=top;y<GROUND;y++)for(let k=0;k<w;k++){const wall=k===0||k===w-1||y===top;cset(x0+k,y,wall?2:0,11);}
@@ -1462,26 +1463,26 @@ function drawBoneTile(g,px,py,tx,ty,c,h){
 function paintSiegeDecor(){
   const g=WG,R=cityRng(808),gy=GROUND*TS,F=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   // bone skyline behind the city
-  for(const layer of [0,1]){let x=(C4.wallX+4)*TS;while(x<(C4.citX+C4.citW+4)*TS){const w=16+Math.floor(R()*26),h=(layer?40:80)+Math.floor(R()*(layer?60:120)),col=layer?'#3a3038':'#2a2230';
+  for(const layer of [0,1]){let x=(C4.wallX+C4.wallW)*TS;while(x<(C4.citX+C4.citW+4)*TS){const w=16+Math.floor(R()*26),h=(layer?40:80)+Math.floor(R()*(layer?60:120)),col=layer?'#3a3038':'#2a2230';
       for(let px=x;px<x+w;px++){const tx=Math.floor(px/TS);for(let py=gy-h;py<gy;py++){const ty=Math.floor(py/TS);if(bgr[idx(tx,ty)]===5&&airish(tx,ty)){g.fillStyle=col;g.fillRect(px,py,1,1);}}}
       const sx=x+Math.floor(w/2);for(let k=0;k<10;k++){const ty=Math.floor((gy-h-k)/TS);if(bgr[idx(Math.floor(sx/TS),ty)]===5)F(sx-Math.floor((10-k)/4),gy-h-k,1+Math.floor((10-k)/2),1,col);}
       for(let wy=gy-h+6;wy<gy-4;wy+=8)for(let wx=x+3;wx<x+w-3;wx+=6)if(R()<.25){const tx=Math.floor(wx/TS),ty=Math.floor(wy/TS);if(bgr[idx(tx,ty)]===5&&airish(tx,ty))F(wx,wy,2,2,R()<.5?'#6aff8a':'#3a9a5a');}
       x+=w+Math.floor(R()*8);}}
   // wall spikes + skulls, scorched drill marks
-  for(let x=C4.wallX*TS;x<(C4.wallX+4)*TS;x+=5){F(x,(GROUND-26)*TS-6,2,6,'#f0e8d4');F(x+1,(GROUND-26)*TS-9,1,3,'#f0e8d4');}
-  for(let y=(GROUND-24)*TS;y<(GROUND-8)*TS;y+=16){F(C4.wallX*TS-2,y,5,4,'#f0e8d4');F(C4.wallX*TS-1,y+1,1,1,'#2a1a14');F(C4.wallX*TS+1,y+1,1,1,'#2a1a14');}
-  for(const [yy,hh] of [[GROUND-7,7],[GROUND-18,4]]){for(let k=0;k<14;k++)F(C4.wallX*TS-4+R()*40,yy*TS+R()*hh*TS,2,2,pick2(R,['#2a1a10','#4a3020','#1a1410']));}
+  for(let x=C4.wallX*TS;x<(C4.wallX+C4.wallW)*TS;x+=5){F(x,(GROUND-C4.wallH)*TS-6,2,6,'#f0e8d4');F(x+1,(GROUND-C4.wallH)*TS-9,1,3,'#f0e8d4');}
+  for(let y=(GROUND-34)*TS;y<(GROUND-8)*TS;y+=16){if(y>(GROUND-23)*TS&&y<(GROUND-16)*TS)continue;F(C4.wallX*TS-2,y,5,4,'#f0e8d4');F(C4.wallX*TS-1,y+1,1,1,'#2a1a14');F(C4.wallX*TS+1,y+1,1,1,'#2a1a14');}
+  for(const [yy,hh] of [[GROUND-7,7],[GROUND-22,5]]){for(let k=0;k<14;k++)F(C4.wallX*TS-4+R()*40,yy*TS+R()*hh*TS,2,2,pick2(R,['#2a1a10','#4a3020','#1a1410']));}
   // field outside: craters, a burnt drill truck
   for(let k=0;k<5;k++){const x=(C4.field0+6+k*8)*TS+R()*20;F(x-12,gy,24,3,'#1a120e');}
   const dx=(C4.wallX-12)*TS;F(dx,gy-14,36,12,'#3a3a30');F(dx+4,gy-22,14,8,'#4a4a3e');F(dx+36,gy-11,8,6,'#6a6a70');for(let k=0;k<4;k++)F(dx+44+k*3,gy-10+k,3,4-k*1,'#9a9aa2');F(dx+4,gy-4,6,4,'#1a1a1e');F(dx+24,gy-4,6,4,'#1a1a1e');
   // street lamps made of spines
-  for(let x=(C4.wallX+8)*TS;x<C4.citX*TS;x+=88){F(x,gy-28,2,28,'#c8b898');F(x-3,gy-30,8,3,'#f0e8d4');F(x-1,gy-27,4,2,'#6aff8a');}
+  for(let x=(C4.wallX+C4.wallW+10)*TS;x<C4.citX*TS;x+=136){F(x,gy-28,2,28,'#c8b898');F(x-3,gy-30,8,3,'#f0e8d4');F(x-1,gy-27,4,2,'#6aff8a');}
   F((C4.citX+C4.citW/2)*TS-34,(C4.top+1)*TS,68,10,'#0a0610');F((C4.citX+C4.citW/2)*TS-34,(C4.top+1)*TS,68,1,'#6aff8a');txtG(g,'BONE CITADEL',(C4.citX+C4.citW/2)*TS-24,(C4.top+1)*TS+3,'#c8ffd8');
   const cxp=(C4.citX+C4.citW/2)*TS;F(cxp,(C4.domeTop-12)*TS,1,12*TS,'#d8ccb0');F(cxp-5,(C4.domeTop-12)*TS-6,11,8,'#f0e8d4');F(cxp-3,(C4.domeTop-12)*TS-4,2,2,'#2a1a14');F(cxp+2,(C4.domeTop-12)*TS-4,2,2,'#2a1a14');
 }
 function rebuildSiege(){buildSiege();WG.clearRect(0,0,WW,WH);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)drawTile(WG,x,y);paintSiegeDecor();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)miniPx(x,y);}
 // ---------- buildings to protect ----------
-function initBld4(){BLD4=C4.houses.map((tx,i)=>({x:tx*TS,y:GROUND*TS,w:64,h:46,hp:110,mhp:110,kind:'house',dead:false,flash:0,i}));
+function initBld4(){BLD4=C4.houses.map((tx,i)=>({x:tx*TS,y:GROUND*TS,w:100,h:76,hp:110,mhp:110,kind:'house',dead:false,flash:0,i}));
   BLD4.push({x:C4.citX*TS,y:GROUND*TS,w:C4.citW*TS,h:(GROUND-C4.domeTop)*TS,hp:320,mhp:320,kind:'citadel',dead:false,flash:0,i:4});}
 function siegeTarget(){for(const b of BLD4)if(!b.dead&&b.kind==='house')return b;return BLD4.find(b=>b.kind==='citadel'&&!b.dead)||null;}
 function bldDmg(b,d){if(!b||b.dead||state!=='play')return;b.hp-=d;b.flash=.08;if(Math.random()<.3)sparks(b.x+rnd(4,b.w-4),b.y-rnd(4,b.h*.7),3,['#f0e8d4','#ffd23b']);
@@ -1491,20 +1492,22 @@ function siegeShot(h,b,dmg){const gx=h.x+h.face*6,gy=h.y-10,tx=clamp(gx,b.x+2,b.
   for(let k=0;k<5;k++){const t=k/5;part(gx+(tx-gx)*t,gy+(ty-gy)*t,0,0,.06,'#ffe08a',1);}part(gx+h.face*2,gy,h.face*40,0,.08,'#ffe08a',2);if(Math.random()<.5)SFX.shot();bldDmg(b,dmg);}
 function bldAt(x,y,r){for(const b of BLD4)if(!b.dead&&x>b.x-r&&x<b.x+b.w+r&&y>b.y-b.h-r&&y<b.y+r)return b;return null;}
 function drawBld4(){if(CH!==4)return;
-  for(const b of BLD4){if(b.kind!=='house')continue;const x=b.x,y=b.y,w=b.w,cx=x+w/2,f=b.flash>0;b.flash-=DRAW_DT;
-    if(b.dead){for(let k=0;k<9;k++)rect(x+6+k*6,y-4-((k*7)%5),6,4+((k*7)%5),k%2?'#8a7a60':'#5a4a40');for(let k=0;k<6;k++)boneSpr(x+10+k*8,y-6-(k%3)*2,k,k%2===0,false);
+  for(const b of BLD4){if(b.kind!=='house')continue;const x=b.x,y=b.y,w=b.w,cx=x+w/2,f=b.flash>0,BH=30,DR=w/2-3,DV=44;b.flash-=DRAW_DT;
+    if(b.dead){for(let k=0;k<14;k++)rect(x+6+k*6,y-5-((k*7)%7),6,5+((k*7)%7),k%2?'#8a7a60':'#5a4a40');for(let k=0;k<10;k++)boneSpr(x+10+k*8,y-8-(k%3)*3,k,k%2===0,false);skullAt(cx+6,y-12,1,1,.6);
       if(Math.random()<.1)part(x+rnd(8,w-8),y-8,rnd(-5,5),-rnd(15,30),rnd(1,2),pick(['#2a2630','#3a3440']),2,-6);continue;}
     // brick base
-    rect(x+2,y-20,w-4,20,OUT);for(let r=0;r<5;r++)for(let k=0;k<7;k++){const bx=x+3+k*9+(r%2?4:0);if(bx+8>x+w-3)continue;rect(bx,y-19+r*4,8,3,f?'#ffffff':(k+r)%3?'#7a6a5a':'#8a7a68');}
-    // bone dome
-    for(let a=0;a<=Math.PI;a+=.16){const rx=Math.cos(a)*(w/2-2),ry=Math.sin(a)*24;boneSpr(cx-rx,y-20-ry,a+1.57,Math.floor(a*6)%2===0,true);}
-    for(let a=0;a<=Math.PI;a+=.16){const rx=Math.cos(a)*(w/2-2),ry=Math.sin(a)*24;boneSpr(cx-rx,y-20-ry,a+1.57,Math.floor(a*6)%2===0,false);}
-    for(let a=.3;a<=Math.PI-.3;a+=.25){const rx=Math.cos(a)*(w/2-10),ry=Math.sin(a)*14;boneSpr(cx-rx,y-20-ry,a,(Math.floor(a*4))%2===0,false);}
+    rect(x+2,y-BH,w-4,BH,OUT);for(let r=0;r<Math.floor(BH/4);r++)for(let k=0;k<12;k++){const bx=x+3+k*9+(r%2?4:0);if(bx+8>x+w-3)continue;rect(bx,y-BH+1+r*4,8,3,f?'#ffffff':(k+r)%3?'#7a6a5a':'#8a7a68');}
+    // windows in the base
+    for(const wx of [x+14,x+w-22]){rect(wx,y-BH+8,8,8,OUT);rect(wx+1,y-BH+9,6,6,b.hp<b.mhp*.33?'#ff7a1a':'#3a9a5a');rect(wx+3,y-BH+9,1,6,OUT);}
+    // bone dome: outer ring, inner ribs, cap
+    for(const pass of [true,false])for(let a=0;a<=Math.PI;a+=.11){const rx=Math.cos(a)*DR,ry=Math.sin(a)*DV;boneSpr(cx-rx,y-BH-ry,a+1.57,Math.floor(a*9)%2===0,pass);}
+    for(let ring=1;ring<=2;ring++)for(let a=.25;a<=Math.PI-.25;a+=.2){const rx=Math.cos(a)*(DR-ring*9),ry=Math.sin(a)*(DV-ring*12);boneSpr(cx-rx,y-BH-ry,a+(ring%2?0:1.57),(Math.floor(a*5)+ring)%2===0,false);}
+    for(let k=-3;k<=3;k++)boneSpr(cx+k*4,y-BH-DV-2,1.57,k%2===0,false);skullAt(cx,y-BH-DV-8,1,1,0);
     // door + skull
-    rect(cx-6,y-14,12,14,OUT);rect(cx-5,y-13,10,13,'#1a1410');rect(cx-3,y-10,6,6,b.hp<b.mhp*.33?'#ff7a1a':'#6aff8a');skullAt(cx,y-26,1,1,0);
-    if(b.hp<b.mhp*.66){line(x+10,y-18,x+16,y-8,1,'#2a1a14');line(x+w-12,y-16,x+w-18,y-6,1,'#2a1a14');}
-    if(b.hp<b.mhp*.33){const fl=Math.floor(time*12);for(let i=0;i<3;i++){const hh=4+((fl+i*3)%4);rect(cx-12+i*10,y-40-hh,3,hh,i%2?'#ff7a1a':'#ffb02a');}if(Math.random()<.2)part(cx+rnd(-10,10),y-44,rnd(-5,5),-rnd(15,30),rnd(1,2),pick(['#2a2630','#3a3440']),2,-6);}
-    const tg=siegeTarget()===b;if(b.hp<b.mhp||tg){rect(x+8,y-58,w-16,3,'#2a1018');rect(x+8,y-58,Math.round((w-16)*b.hp/b.mhp),3,tg&&Math.floor(time*4)%2?'#ff6a6a':'#6aff8a');}
+    rect(cx-8,y-20,16,20,OUT);rect(cx-7,y-19,14,19,'#1a1410');rect(cx-4,y-15,8,8,b.hp<b.mhp*.33?'#ff7a1a':'#6aff8a');rect(cx-9,y-22,18,2,'#d8ccb0');skullAt(cx,y-28,1,1,0);
+    if(b.hp<b.mhp*.66){line(x+10,y-BH+2,x+18,y-10,1,'#2a1a14');line(x+w-12,y-BH+4,x+w-20,y-8,1,'#2a1a14');line(cx-20,y-BH-20,cx-10,y-BH-6,1,'#2a1a14');}
+    if(b.hp<b.mhp*.33){const fl=Math.floor(time*12);for(let i=0;i<4;i++){const hh=5+((fl+i*3)%5);rect(cx-24+i*14,y-BH-DV*.6-hh,3,hh,i%2?'#ff7a1a':'#ffb02a');}if(Math.random()<.25)part(cx+rnd(-16,16),y-BH-DV*.7,rnd(-5,5),-rnd(15,30),rnd(1,2),pick(['#2a2630','#3a3440']),2,-6);}
+    const tg=siegeTarget()===b;if(b.hp<b.mhp||tg){const by=y-BH-DV-22;rect(x+14,by,w-28,3,'#2a1018');rect(x+14,by,Math.round((w-28)*b.hp/b.mhp),3,tg&&Math.floor(time*4)%2?'#ff6a6a':'#6aff8a');}
   }
   const C=BLD4.find(b=>b.kind==='citadel');if(C&&!C.dead){if(C.hp<C.mhp*.5&&Math.random()<.2)part(C.x+rnd(10,C.w-10),C.y-C.h*.6,rnd(-5,5),-rnd(15,30),rnd(1,2),pick(['#2a2630','#3a3440']),2,-6);
     if(C.hp<C.mhp*.3){const fl=Math.floor(time*12);for(let i=0;i<4;i++){const hh=5+((fl+i*3)%5);rect(C.x+20+i*70,C.y-C.h*.5-hh,3,hh,'#ff7a1a');}}
@@ -1519,7 +1522,7 @@ function waveList(n){const out=[];for(const [k,c] of WAVES[n])for(let i=0;i<c;i+
 function spawnWaveUnit(k){const sx=(C4.field0+4+Math.random()*10)*TS,y=GROUND*TS;
   if(k==='tank'){TK.push({x:sx,y,x0:-1e9,x1:1e9,dir:1,hp:45,mhp:45,cd:rnd(1,3),ch:0,ang:-.6,flash:0,inv:0,dead:false,tread:0,recoil:0,siege:true});addText(sx+60,y-50,'TANK INCOMING!','#ff5a3a');}
   else if(k==='mech'){MCH.push({x:sx,y,vy:0,face:1,hp:45,mhp:45,flash:0,inv:0,cd:1.5,spin:0,fire:0,ang:0,ph:0,bar:0,dead:false,deadT:0,shotT:0,siege:true});addText(sx+60,y-60,'MECH DEPLOYED','#ff5a3a');SFX.cannon();}
-  else if(k==='heli'){HELI.push({x:sx-120,y:(GROUND-24)*TS,vx:0,vy:0,side:1,hp:30,mhp:30,cd:2,burst:0,bt:0,flash:0,inv:0,dead:false,deadT:0,crashed:false,rot:0,t:0,siege:true});addText(sx+60,(GROUND-26)*TS,'CHOPPER INCOMING!','#3a8aff');}
+  else if(k==='heli'){HELI.push({x:(C4.field0+12)*TS,y:(GROUND-30)*TS,vx:0,vy:0,side:1,hp:30,mhp:30,cd:2,burst:0,bt:0,flash:0,inv:0,dead:false,deadT:0,crashed:false,rot:0,t:0,siege:true});addText(sx+60,(GROUND-26)*TS,'CHOPPER INCOMING!','#3a8aff');}
   else{const h=spawnHuman({type:k==='gunner'?'soldier':k,x:sx,y,skin:k==='gunner'?'gunner':null});h.siege=true;h.wave=true;h.face=1;if(k==='gunner'){h.hp=3;h.burst=10;}}}
 function waveAlive(){return HU.some(h=>h.wave&&!h.dead)||TK.some(t=>t.siege&&!t.dead)||MCH.some(m=>m.siege&&!m.dead)||HELI.some(h=>h.siege&&!h.dead);}
 function updCh4(dt){if(CH!==4||!W4||state!=='play')return;C4T+=dt;
@@ -1551,9 +1554,9 @@ function c4Btns(){return C4E&&C4E.win?[{t:'CHAPTER 1',x:W/2-132,a:()=>startGame(
 function startCh4Win(){state='ch4end';cutT=0;C4E={win:true,pop:0};MN=[];BL=[];SHL=[];writeSave(null);P.charging=false;SFX.levelup();}
 function startCh4Lose(){state='ch4end';cutT=0;C4E={win:false,row:C4.domeTop,bt:0};BL=[];P.charging=false;writeSave({v:1,ch:4,fresh:true});SFX.die();}
 function updCh4End(dt){cutT+=dt;updFx(dt);if(shakeA>0)shakeA=Math.max(0,shakeA-dt*12);const k=1-Math.exp(-2.5*dt);
-  if(C4E.win){const hx=(C4.houses[0]+C4.houses[3])/2*TS+32;cam.x+=(clamp(hx-W/2,0,WW-W)-cam.x)*k;cam.y+=(clamp((GROUND-8)*TS-H/2,0,WH-H)-cam.y)*k;
+  if(C4E.win){const hx=(C4.houses[1]+C4.houses[2])/2*TS+50;cam.x+=(clamp(hx-W/2,0,WW-W)-cam.x)*k;cam.y+=(clamp((GROUND-8)*TS-H/2,0,WH-H)-cam.y)*k;
     for(const h of HU)h.dead=true;for(const t of TK)t.dead=true;MCH=MCH.filter(m=>m.dead);HELI=[];
-    if(cutT>1.2&&C4E.pop<48){C4E.pt=(C4E.pt||0)-dt;if(C4E.pt<=0){C4E.pt=.09;const b=BLD4[C4E.pop%4];C4E.pop++;addMinion(b.x+32+rnd(-3,3),GROUND*TS-4,'hail',b.x+32+rnd(-60,60));MN[MN.length-1].vy=-120;}}
+    if(cutT>1.2&&C4E.pop<48){C4E.pt=(C4E.pt||0)-dt;if(C4E.pt<=0){C4E.pt=.09;const b=BLD4[C4E.pop%4];C4E.pop++;addMinion(b.x+50+rnd(-3,3),GROUND*TS-4,'hail',b.x+50+rnd(-80,80));MN[MN.length-1].vy=-120;}}
     if(cutT>2&&Math.random()<dt*2.5){const fx=cam.x+rnd(40,W-40),fy=cam.y+rnd(20,90);for(let i=0;i<30;i++){const a=rnd(6.28),s=rnd(40,120);part(fx,fy,Math.cos(a)*s,Math.sin(a)*s,rnd(.6,1.1),pick(['#6aff8a','#f0e8d4','#ffd23b','#ff6a8a']),2,80);}SFX.tink();}
     const b=Math.floor(cutT*2);if(b!==C4E.beat&&cutT>2){C4E.beat=b;for(const m of MN)if(m.onGround&&Math.random()<.7)m.vy=-120;}
     updMinions(dt);}
@@ -1621,7 +1624,7 @@ function updTanks(dt){
   for(const t of TK){if(t.dead){if(Math.random()<.15)part(t.x+rnd(-14,14),t.y-24,rnd(-5,5),-rnd(15,30),rnd(1.2,2.4),pick(['#2a2630','#3a3440']),2,-6);continue;}
     t.flash-=dt;t.inv-=dt;t.cd-=dt;t.recoil-=dt;
     const bx=t.x,by=t.y-28,dx=pcx-bx,dy=pcy-by,d=Math.hypot(dx,dy);
-    const sees=state==='play'&&!P.hidden&&d<330&&losFast(bx,by-2,pcx,pcy);let mv=0;const ST=t.siege&&!sees?siegeTarget():null;
+    const sees=state==='play'&&!P.hidden&&!GHOST&&d<330&&losFast(bx,by-2,pcx,pcy);let mv=0;const ST=t.siege&&!sees?siegeTarget():null;
     if(sees){t.ang+=angDiff(Math.atan2(Math.min(dy,-10),dx),t.ang)*Math.min(1,dt*2);
       if(t.cd<=0){t.ch+=dt;if(t.ch>=1.1){fireTank(t);t.ch=0;t.cd=rnd(2.6,3.4);}}
       if(d>190&&t.ch===0){t.dir=Math.sign(dx)||t.dir;mv=1;}}
@@ -1669,7 +1672,7 @@ function drawTank(t){
 }
 function drawShells(){for(const s of SHL){if(s.rk){const a=Math.atan2(s.vy,s.vx),ca=Math.cos(a),sa=Math.sin(a);line(s.x-ca*6,s.y-sa*6,s.x,s.y,4,OUT);line(s.x-ca*5,s.y-sa*5,s.x,s.y,2,'#c8ccd4');rect(s.x-1,s.y-1,2,2,'#ff3a2a');continue;}rect(s.x-3,s.y-3,6,6,OUT);rect(s.x-2,s.y-2,4,4,'#ff7a1a');rect(s.x-1,s.y-1,2,2,'#fff0a0');}}
 // ================= codes, red skull, dev mode, chapter 2 rules =================
-let CODE=null,CODEMSG=null,REDSKULL=false,DEV=false,DEVDI=2,SKME=false;
+let GHOST=false,CODE=null,CODEMSG=null,REDSKULL=false,DEV=false,DEVDI=2,SKME=false;
 const DEVDM=[.25,.5,1,2,4,8,16];
 SAVEC=readSave();let GOLDSKULL=false;try{REDSKULL=localStorage.getItem('ck_redskull')==='1';GOLDSKULL=localStorage.getItem('ck_goldskull')==='1';}catch(e){}
 const SKULL_DI=sprite(SK.map(r=>r.replace(/w/g,'u').replace(/g/g,'v').replace(/R/g,'C')),{...PAL,u:'#bff6ff',v:'#5ac8e8',C:'#ff4ad8'});let DIAMOND=false,DIAOWN=false;try{DIAOWN=localStorage.getItem('ck_diamond_own')==='1';DIAMOND=DIAOWN&&localStorage.getItem('ck_diamond')==='1';}catch(e){}
@@ -1692,9 +1695,10 @@ function drawVaultPortal(){if(!VAULT||!VSTATE.in)return;const q=vaultPortal(),t=
 function openCode(){CODE={txt:'',prev:state};state='code';SFX.ready();}
 function submitCode(){
   const c=CODE.txt.trim().toLowerCase(),prev=CODE.prev;CODE=null;state=prev;
-  if(c==='chapter4'){codeMsg('CODE ACCEPTED: CHAPTER 4','#6aff8a');SFX.levelup();startCh4Intro();}
-  if(c==='chapter3'){codeMsg('CODE ACCEPTED: CHAPTER 3','#6aff8a');SFX.levelup();startCh3Intro();}
-  if(c==='chapter2'){codeMsg('CODE ACCEPTED: CHAPTER 2','#6aff8a');SFX.levelup();startGame(2);}
+  if(c==='ghost'){GHOST=!GHOST;codeMsg(GHOST?'GHOST MODE ON: HUMANS IGNORE YOU':'GHOST MODE OFF','#bfefff');SFX.levelup();}
+  else if(c==='chapter4'){codeMsg('CODE ACCEPTED: CHAPTER 4','#6aff8a');SFX.levelup();startCh4Intro();}
+  else if(c==='chapter3'){codeMsg('CODE ACCEPTED: CHAPTER 3','#6aff8a');SFX.levelup();startCh3Intro();}
+  else if(c==='chapter2'){codeMsg('CODE ACCEPTED: CHAPTER 2','#6aff8a');SFX.levelup();startGame(2);}
   else if(c==='redskull'){REDSKULL=!REDSKULL;try{localStorage.setItem('ck_redskull',REDSKULL?'1':'0');}catch(e){}codeMsg(REDSKULL?'RED SKULL ON':'RED SKULL OFF','#ff5a5a');SFX.levelup();}
   else if(c==='u7a83ubd'){GOLDSKULL=!GOLDSKULL;if(GOLDSKULL&&REDSKULL){REDSKULL=false;try{localStorage.setItem('ck_redskull','0');}catch(e){}}try{localStorage.setItem('ck_goldskull',GOLDSKULL?'1':'0');}catch(e){}codeMsg(GOLDSKULL?'GOLDEN SKULL ON':'GOLDEN SKULL OFF','#ffd23b');SFX.levelup();}
   else if(c==='w2p5y2bu'){if(P&&(prev==='play'||prev==='pause')){P.bones+=15;P.hp=maxHP();addText(P.x,P.y-20,'+15 BONES','#6aff8a');codeMsg('PANTRY FEAST: +15 BONES','#6aff8a');SFX.levelup();}else codeMsg('USE THIS CODE WHILE PLAYING','#ffd23b');}
