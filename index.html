@@ -1280,7 +1280,7 @@ function updHelis(dt){
     const nx=h.x+h.vx*dt,ny=h.y+h.vy*dt;if(!solidPx(nx,h.y)&&!solidPx(nx,h.y+8))h.x=nx;else h.vx=0;if(!solidPx(h.x,ny+8)&&!solidPx(h.x,ny-6))h.y=ny;else h.vy=-20;
     h.cd-=dt;const sees=!P.hidden&&!GHOST&&Math.hypot(pcx-h.x,pcy-h.y)<300&&losFast(h.x,h.y+6,pcx,pcy);
     if(h.cd<=0&&(sees||HT4&&Math.abs(h.x-tx)<60)){h.burst=4;h.bt=0;h.cd=2.6;h.bt4=sees?null:HT4;}
-    if(h.burst>0){h.bt-=dt;if(h.bt<=0&&h.bt4){h.bt=.12;h.burst--;const T=h.bt4;for(let k=1;k<6;k++)part(h.x+(T.x+T.w/2-h.x)*k/6,h.y+6+(T.y-20-h.y)*k/6,0,0,.05,'#ffe08a',1);bldDmg(T,.8);SFX.shot();}else if(h.bt<=0){h.bt=.12;h.burst--;const a=Math.atan2(pcy-h.y-6,pcx-h.x)+rnd(-.06,.06);BL.push({x:h.x,y:h.y+6,vx:Math.cos(a)*320,vy:Math.sin(a)*320,life:1.5,dmg:Math.max(1.5,maxHP()*.05),mg:true});SFX.shot();}}
+    if(h.burst>0){h.bt-=dt;if(h.bt<=0&&h.bt4){h.bt=.12;h.burst--;const T=h.bt4;for(let k=1;k<6;k++)part(h.x+(T.x+T.w/2-h.x)*k/6,h.y+6+(T.y-20-h.y)*k/6,0,0,.05,'#ffe08a',1);bldDmg(T,.8,'heli');SFX.shot();}else if(h.bt<=0){h.bt=.12;h.burst--;const a=Math.atan2(pcy-h.y-6,pcx-h.x)+rnd(-.06,.06);BL.push({x:h.x,y:h.y+6,vx:Math.cos(a)*320,vy:Math.sin(a)*320,life:1.5,dmg:Math.max(1.5,maxHP()*.05),mg:true});SFX.shot();}}
     if(Math.random()<.02)SFX.skitter&&0;}
   HELI=HELI.filter(h=>!h.crashed||h.deadT<20);
 }
@@ -1424,7 +1424,7 @@ function drawCh3Intro(){
   ctx.restore();ctx.fillStyle='#000';ctx.fillRect(0,0,W,14);ctx.fillRect(0,H-14,W,14);txt('ESC SKIP',W-6,4,'#6a6280',1,'right');
 }
 // ================= CHAPTER 4: THE SIEGE (defend the bone city) =================
-const C4={wallX:90,wallW:8,wallH:36,houses:[126,160,194,228],citX:258,citW:36,citF:3,field0:14,field1:60};
+const C4={wallX:88,wallW:13,wallH:52,houses:[126,160,194,228],citX:258,citW:36,citF:3,field0:14,field1:60};
 let BLD4=[],W4=null,C4T=0;
 const WAVES=[
  [['guard',6]],
@@ -1437,14 +1437,16 @@ const WAVES=[
  [['soldier',6],['heavy',3],['tank',2],['heli',1]],
  [['gunner',5],['heavy',3],['mech',1],['heli',1],['soldier',5]],
  [['soldier',10],['gunner',5],['heavy',4],['tank',2],['mech',2],['heli',2]]];
+function wallSpan(y){const k=(GROUND-1-y)/(C4.wallH-1),th=Math.round(C4.wallW-(C4.wallW-5)*k),c=C4.wallX+Math.floor(C4.wallW/2);return [c-Math.floor(th/2),c-Math.floor(th/2)+th-1];}
 function buildSiege(){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=idx(x,y);if(y<GROUND){grid[i]=0;bgr[i]=5;}else{grid[i]=1;bgr[i]=y<=GROUND+1?(x>C4.wallX?10:6):6;}}
   for(let x=0;x<=C4.field0;x++){const top=x<6?20:20+Math.round((x-6)*50/9);for(let y=Math.min(GROUND,top);y<GROUND;y++)cset(x,y,1,7);}
   for(let x=C4.citX+C4.citW+6;x<MW;x++){const top=Math.max(8,GROUND-Math.round((x-(C4.citX+C4.citW+6))*5));for(let y=top;y<GROUND;y++)cset(x,y,1,7);}
   // the bone wall, drilled through by the humans
-  const WE=C4.wallX+C4.wallW;for(let x=C4.wallX;x<WE;x++)for(let y=GROUND-C4.wallH;y<GROUND;y++)cset(x,y,2,11);
-  for(let x=C4.wallX;x<WE;x++){for(let y=GROUND-7;y<GROUND;y++)cset(x,y,0,11);for(let y=GROUND-22;y<GROUND-17;y++)cset(x,y,0,11);}
-  for(let k=-7;k<=-1;k++)cset(C4.wallX+k,GROUND-17,5,5);for(let k=0;k<7;k++)cset(WE+k,GROUND-17,5,5);for(let k=-5;k<=-1;k++)cset(C4.wallX+k,GROUND-9,5,5); // a ledge to reach the upper hole
+  for(let y=GROUND-C4.wallH;y<GROUND;y++){const [a,b]=wallSpan(y);for(let x=a;x<=b;x++)cset(x,y,2,11);}
+  for(let y=GROUND-7;y<GROUND;y++){const [a,b]=wallSpan(y);for(let x=a;x<=b;x++)cset(x,y,0,11);}
+  for(let y=GROUND-24;y<GROUND-18;y++){const [a,b]=wallSpan(y);for(let x=a;x<=b;x++)cset(x,y,0,11);}
+  {const [a,b]=wallSpan(GROUND-18);for(let k=1;k<=7;k++){cset(a-k,GROUND-18,5,5);cset(b+k,GROUND-18,5,5);}const [a2]=wallSpan(GROUND-9);for(let k=1;k<=5;k++)cset(a2-k,GROUND-9,5,5);} // a ledge to reach the upper hole
   // the bone citadel (old City Hall)
   const x0=C4.citX,w=C4.citW,top=GROUND-C4.citF*7;
   for(let y=top;y<GROUND;y++)for(let k=0;k<w;k++){const wall=k===0||k===w-1||y===top;cset(x0+k,y,wall?2:0,11);}
@@ -1469,9 +1471,9 @@ function paintSiegeDecor(){
       for(let wy=gy-h+6;wy<gy-4;wy+=8)for(let wx=x+3;wx<x+w-3;wx+=6)if(R()<.25){const tx=Math.floor(wx/TS),ty=Math.floor(wy/TS);if(bgr[idx(tx,ty)]===5&&airish(tx,ty))F(wx,wy,2,2,R()<.5?'#6aff8a':'#3a9a5a');}
       x+=w+Math.floor(R()*8);}}
   // wall spikes + skulls, scorched drill marks
-  for(let x=C4.wallX*TS;x<(C4.wallX+C4.wallW)*TS;x+=5){F(x,(GROUND-C4.wallH)*TS-6,2,6,'#f0e8d4');F(x+1,(GROUND-C4.wallH)*TS-9,1,3,'#f0e8d4');}
-  for(let y=(GROUND-34)*TS;y<(GROUND-8)*TS;y+=16){if(y>(GROUND-23)*TS&&y<(GROUND-16)*TS)continue;F(C4.wallX*TS-2,y,5,4,'#f0e8d4');F(C4.wallX*TS-1,y+1,1,1,'#2a1a14');F(C4.wallX*TS+1,y+1,1,1,'#2a1a14');}
-  for(const [yy,hh] of [[GROUND-7,7],[GROUND-22,5]]){for(let k=0;k<14;k++)F(C4.wallX*TS-4+R()*40,yy*TS+R()*hh*TS,2,2,pick2(R,['#2a1a10','#4a3020','#1a1410']));}
+  {const [a,b]=wallSpan(GROUND-C4.wallH);for(let x=a*TS;x<(b+1)*TS;x+=5){F(x,(GROUND-C4.wallH)*TS-6,2,6,'#f0e8d4');F(x+1,(GROUND-C4.wallH)*TS-9,1,3,'#f0e8d4');}}
+  for(let y=(GROUND-C4.wallH+3)*TS;y<(GROUND-8)*TS;y+=16){if(y>(GROUND-25)*TS&&y<(GROUND-17)*TS)continue;const [a]=wallSpan(Math.floor(y/TS)),wx=a*TS;F(wx-2,y,5,4,'#f0e8d4');F(wx-1,y+1,1,1,'#2a1a14');F(wx+1,y+1,1,1,'#2a1a14');}
+  for(const [yy,hh] of [[GROUND-7,7],[GROUND-24,6]]){for(let k=0;k<20;k++)F(wallSpan(yy)[0]*TS-4+R()*(C4.wallW*TS),yy*TS+R()*hh*TS,2,2,pick2(R,['#2a1a10','#4a3020','#1a1410']));}
   // field outside: craters, a burnt drill truck
   for(let k=0;k<5;k++){const x=(C4.field0+6+k*8)*TS+R()*20;F(x-12,gy,24,3,'#1a120e');}
   const dx=(C4.wallX-12)*TS;F(dx,gy-14,36,12,'#3a3a30');F(dx+4,gy-22,14,8,'#4a4a3e');F(dx+36,gy-11,8,6,'#6a6a70');for(let k=0;k<4;k++)F(dx+44+k*3,gy-10+k,3,4-k*1,'#9a9aa2');F(dx+4,gy-4,6,4,'#1a1a1e');F(dx+24,gy-4,6,4,'#1a1a1e');
@@ -1485,7 +1487,7 @@ function rebuildSiege(){buildSiege();WG.clearRect(0,0,WW,WH);for(let y=0;y<MH;y+
 function initBld4(){BLD4=C4.houses.map((tx,i)=>({x:tx*TS,y:GROUND*TS,w:100,h:76,hp:110,mhp:110,kind:'house',dead:false,flash:0,i}));
   BLD4.push({x:C4.citX*TS,y:GROUND*TS,w:C4.citW*TS,h:(GROUND-C4.domeTop)*TS,hp:320,mhp:320,kind:'citadel',dead:false,flash:0,i:4});}
 function siegeTarget(){for(const b of BLD4)if(!b.dead&&b.kind==='house')return b;return BLD4.find(b=>b.kind==='citadel'&&!b.dead)||null;}
-function bldDmg(b,d){if(!b||b.dead||state!=='play')return;b.hp-=d;b.flash=.08;if(Math.random()<.3)sparks(b.x+rnd(4,b.w-4),b.y-rnd(4,b.h*.7),3,['#f0e8d4','#ffd23b']);
+function bldDmg(b,d,by){if(!b||b.dead||state!=='play')return;b.hp-=d;b.hitT=time;if(by==='heli')b.heliT=time;if((W4&&(W4.alarmT||0)<time)){W4.alarmT=time+5;tone(900,500,.25,'square',.06);setTimeout(()=>{try{tone(900,500,.25,'square',.06);}catch(e){}},300);}b.flash=.08;if(Math.random()<.3)sparks(b.x+rnd(4,b.w-4),b.y-rnd(4,b.h*.7),3,['#f0e8d4','#ffd23b']);
   if(b.hp<=0){b.hp=0;b.dead=true;if(b.kind==='house'){for(let i=0;i<4;i++)tankBoom(b.x+rnd(8,b.w-8),b.y-rnd(6,30));yell(b.x+b.w/2,b.y-60,'A BONE HOUSE HAS FALLEN!','#ff4a4a');const n=BLD4.filter(q=>q.kind==='house'&&!q.dead).length;
       addText(b.x+b.w/2,b.y-76,n?n+' HOUSES LEFT':'THE CITADEL IS EXPOSED!','#ffd23b');}else startCh4Lose();}}
 function siegeShot(h,b,dmg){const gx=h.x+h.face*6,gy=h.y-10,tx=clamp(gx,b.x+2,b.x+b.w-2),ty=b.y-rnd(6,Math.min(b.h,40));
@@ -1523,11 +1525,16 @@ function spawnWaveUnit(k){const sx=(C4.field0+4+Math.random()*10)*TS,y=GROUND*TS
   if(k==='tank'){TK.push({x:sx,y,x0:-1e9,x1:1e9,dir:1,hp:45,mhp:45,cd:rnd(1,3),ch:0,ang:-.6,flash:0,inv:0,dead:false,tread:0,recoil:0,siege:true});addText(sx+60,y-50,'TANK INCOMING!','#ff5a3a');}
   else if(k==='mech'){MCH.push({x:sx,y,vy:0,face:1,hp:45,mhp:45,flash:0,inv:0,cd:1.5,spin:0,fire:0,ang:0,ph:0,bar:0,dead:false,deadT:0,shotT:0,siege:true});addText(sx+60,y-60,'MECH DEPLOYED','#ff5a3a');SFX.cannon();}
   else if(k==='heli'){HELI.push({x:(C4.field0+12)*TS,y:(GROUND-30)*TS,vx:0,vy:0,side:1,hp:30,mhp:30,cd:2,burst:0,bt:0,flash:0,inv:0,dead:false,deadT:0,crashed:false,rot:0,t:0,siege:true});addText(sx+60,(GROUND-26)*TS,'CHOPPER INCOMING!','#3a8aff');}
-  else{const h=spawnHuman({type:k==='gunner'?'soldier':k,x:sx,y,skin:k==='gunner'?'gunner':null});h.siege=true;h.wave=true;h.face=1;if(k==='gunner'){h.hp=3;h.burst=10;}}}
+  else{const h=spawnHuman({type:k==='gunner'?'soldier':k,x:sx+rnd(-24,24),y,skin:k==='gunner'?'gunner':null});h.siege=true;h.wave=true;h.face=1;if(k==='gunner'){h.hp=3;h.burst=10;}}}
 function waveAlive(){return HU.some(h=>h.wave&&!h.dead)||TK.some(t=>t.siege&&!t.dead)||MCH.some(m=>m.siege&&!m.dead)||HELI.some(h=>h.siege&&!h.dead);}
 function updCh4(dt){if(CH!==4||!W4||state!=='play')return;C4T+=dt;
   if(W4.mode==='break'){W4.t-=dt;if(W4.t<=0){W4.mode='wave';W4.queue=waveList(W4.wave);W4.spawnT=0;yell((C4.wallX+6)*TS,(GROUND-30)*TS,'WAVE '+(W4.wave+1)+(W4.wave===WAVES.length-1?' - FINAL WAVE!':''),'#ff4a4a');SFX.cannon();shake(4);}}
-  else{W4.spawnT-=dt;if(W4.queue.length&&W4.spawnT<=0){const k=W4.queue.shift();spawnWaveUnit(k);W4.spawnT=['tank','mech','heli'].includes(k)?3:Math.max(.5,1.3-W4.wave*.08);}
+  else{W4.spawnT-=dt;if(W4.queue.length&&W4.spawnT<=0){const k=W4.queue[0];
+      if(['tank','mech','heli'].includes(k)){W4.queue.shift();spawnWaveUnit(k);W4.spawnT=3;}
+      else{const camp=P.x<(C4.wallX+4)*TS&&!P.hidden,n=Math.min(camp?8:3+Math.floor(W4.wave/2),W4.queue.length);let c=0;
+        while(c<n&&W4.queue.length&&!['tank','mech','heli'].includes(W4.queue[0])){spawnWaveUnit(W4.queue.shift());c++;}
+        if(camp){for(const h of HU)if(h.wave&&!h.dead&&h.x<(C4.wallX)*TS){h.alert=6;h.lx=P.x;h.ly=P.y-P.h/2;h.cd=Math.min(h.cd,.3);}if((W4.campT||0)<time){W4.campT=time+6;yell(P.x,P.y-60,'THEY ARRIVE IN FORCE!','#ff6a3a');}}
+        W4.spawnT=camp?3:Math.max(3,5.5-W4.wave*.25);}}
     if(!W4.queue.length&&!waveAlive()){W4.wave++;if(W4.wave>=WAVES.length){startCh4Win();return;}W4.mode='break';W4.t=12;addText(P.x,P.y-70,'WAVE CLEARED!','#6aff8a');SFX.levelup();
       for(const b of BLD4)if(!b.dead)b.hp=Math.min(b.mhp,b.hp+b.mhp*.15);}}
   // respawn
@@ -1545,6 +1552,12 @@ function drawCh4HUD(){if(CH!==4||!W4||state!=='play')return;
   const tg=siegeTarget();BLD4.forEach((b,i)=>{const x=X0+12+i*26,y=Y0+13;const c=b.dead?'#3a2a2a':b===tg&&Math.floor(time*4)%2?'#ff6a6a':b.kind==='citadel'?'#c8ffd8':'#d8ccb0';
     rect(x-OX,y-OY,20,3,'#2a1018');rect(x-OX,y-OY,Math.round(20*b.hp/b.mhp),3,c);if(b.kind==='citadel')txt('C',x+22,y-2,'#c8ffd8');});
   if(C4T<7){const a=Math.min(1,C4T/.5,(7-C4T)/.8);ctx.globalAlpha=a;panel(W/2-120,64,240,44);txt('CHAPTER 4: THE SIEGE',W/2,70,'#ffd23b',1,'center');txt('DEFEND THE BONE CITY',W/2,82,BW,2,'center');txt('PROTECT THE 4 BONE HOUSES AND THE CITADEL',W/2,98,'#8a82a0',1,'center');ctx.globalAlpha=1;}
+  {let warn=null;for(const b of BLD4)if(!b.dead&&b.hitT&&time-b.hitT<1.6){const heli=b.heliT&&time-b.heliT<2.2;if(!warn||heli&&!warn.heli)warn={b,heli};}
+    if(warn){const b=warn.b,nm=b.kind==='citadel'?'THE CITADEL':'A BONE HOUSE',fl=Math.floor(time*5)%2;
+      const msg=warn.heli?'AIR STRIKE! CHOPPERS ARE BOMBING '+nm+'!':nm+' IS UNDER ATTACK!';const w=msg.length*4+14,y=74;
+      ctx.fillStyle=warn.heli?(fl?'#1a2a5a':'#0a143a'):(fl?'#5a0a12':'#3a060c');ctx.fillRect(W/2-w/2,y,w,13);ctx.fillStyle=warn.heli?'#6aa8ff':'#ff4a4a';ctx.fillRect(W/2-w/2,y,w,1);ctx.fillRect(W/2-w/2,y+12,w,1);
+      txt(msg,W/2,y+4,fl?'#ffffff':(warn.heli?'#bfd8ff':'#ffb0b0'),1,'center');
+      const bx=b.x+b.w/2-cam.x;if(bx<0||bx>W){const d=Math.round(Math.abs(bx-W/2)/TS);txt(bx<0?'<< '+d+'M':d+'M >>',bx<0?W/2-w/2-4:W/2+w/2+4,y+4,'#ffd23b',1,bx<0?'right':'left');}}}
   if(P.hidden&&W4.resp>0){panel(W/2-70,H/2-18,140,30);txt('YOU FELL',W/2,H/2-13,'#ff4a4a',1,'center');txt('RISING IN '+Math.ceil(W4.resp),W/2,H/2-2,BW,2,'center');}
 }
 // ---------- endings ----------
